@@ -271,9 +271,13 @@ def build(tok, cfg):
     return items, {"suites": dict(per_suite), "groups": {f"{s}/{g}": n for (s, g), n in sizes.items()}, "fongbe_source": fon["source"]}
 
 
+# Eine Braille-Zelle sind drei Byte-Token: E2, A0 und das Punktmuster-Byte. Stellen relativ zum Token A0:
+BRAILLE_SITES = {"before_cell": -2, "at_E2_predicts_A0": -1, "at_A0_predicts_dot_byte": 0, "at_dot_byte": 1}
+
+
 def braille_rows(tok, item, offset):
-    """Stellen eines Braille-Eintrags, an denen das Punktmuster-Byte einer Zelle vorhergesagt wird, mit ihrem
-    Buchstaben. offset ist die Stelle des ersten Tokens des Eintrags. Jede Zelle muss aus drei Byte-Token bestehen."""
+    """Stellen eines Braille-Eintrags, an denen das Punktmuster-Byte einer Zelle vorhergesagt wird (Token A0), mit
+    ihrem Buchstaben. offset ist die Stelle des ersten Tokens des Eintrags. Jede Zelle muss aus drei Byte-Token bestehen."""
     n, word = len(item["prompt_ids"]), item["meta"]["source"]
     if len(item["target_ids"]) != 3 * len(word) + 1:
         raise RuntimeError(f"{item['id']}: Braille-Zellen liegen nicht als je drei Byte-Token vor")

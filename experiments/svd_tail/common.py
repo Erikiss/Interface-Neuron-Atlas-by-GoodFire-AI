@@ -485,13 +485,38 @@ def lookup_scores(vectors, labels, dots):
     fit = feats @ torch.linalg.lstsq(feats, cent).solution
     return {"n_vectors": len(labels), "n_letters": len(uniq), "S_lookup": silhouette(vectors, labels), "S_add": 1 - sse / sst,
             "additive_r2_in_sample": float(1 - (cent - fit).pow(2).sum() / (cent - cent.mean(0)).pow(2).sum()),
-            "nearest_centroid_accuracy": nearest_centroid_accuracy(vectors, labels, uniq, cent)}
+            "loo_centroid_accuracy": loo_centroid_accuracy(vectors, labels), "chance": 1 / len(uniq)}
 
 
-def nearest_centroid_accuracy(vectors, labels, uniq, cent):
-    """Anteil der Vektoren, deren nächster Zentroid (Kosinus) der ihres Buchstabens ist."""
-    near = (torch.nn.functional.normalize(vectors.double(), dim=1) @ torch.nn.functional.normalize(cent, dim=1).T).argmax(1)
-    return sum(uniq[j] == lab for j, lab in zip(near.tolist(), labels)) / len(labels)
+def nearest(vectors, cent):
+    """Index des nächsten Zentroids (Kosinus) je Vektor."""
+    return (torch.nn.functional.normalize(vectors.double(), dim=1) @ torch.nn.functional.normalize(cent.double(), dim=1).T).argmax(1)
+
+
+def loo_centroid_accuracy(vectors, labels):
+    """Anteil der Vektoren, deren nächster Zentroid (Kosinus) der ihres Buchstabens ist. Der Vektor selbst ist aus
+    seinem Zentroid herausgenommen; Buchstaben mit nur einem Vertreter zählen nicht."""
+    uniq = sorted(set(labels))
+    idx = torch.tensor([uniq.index(lab) for lab in labels])
+    onehot = torch.nn.functional.one_hot(idx, len(uniq)).double()
+    v = vectors.double()
+    sums, counts = onehot.T @ v, onehot.sum(0)
+    hit = n = 0
+    for i in range(len(labels)):
+        if counts[idx[i]] < 2:
+            continue
+        cent = sums / counts[:, None]
+        cent[idx[i]] = (sums[idx[i]] - v[i]) / (counts[idx[i]] - 1)
+        hit += int(nearest(v[i:i + 1], cent)) == int(idx[i])
+        n += 1
+    return hit / n
+
+
+def sign_test(lost, gained):
+    """Zweiseitiger exakter Vorzeichentest (McNemar) für gepaarte Treffer: p-Wert unter der Annahme, dass ein Eintrag
+    ebenso leicht verloren geht wie hinzukommt."""
+    n, k = lost + gained, min(lost, gained)
+    return min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n) if n else 1.0
 
 
 # ----------------------------------------------------------------------------- Verhalten an den Soll-Stellen

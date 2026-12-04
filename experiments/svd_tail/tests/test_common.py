@@ -144,7 +144,20 @@ def test_lookup_scores_tell_additive_from_lookup_codes():
     add = C.lookup_scores(additive.repeat_interleave(2, 0), labels, P.DOTS)
     look = C.lookup_scores(lookup.repeat_interleave(2, 0), labels, P.DOTS)
     assert add["S_add"] > 0.99 and look["S_add"] < 0.2
-    assert look["S_lookup"] > 0.9 and look["nearest_centroid_accuracy"] == 1.0
+    assert look["S_lookup"] > 0.9 and look["loo_centroid_accuracy"] == 1.0 and math.isclose(look["chance"], 1 / 26)
+
+
+def test_loo_centroid_accuracy_is_at_chance_without_structure():
+    g = torch.Generator().manual_seed(4)
+    labels = [c for c in "abcdefghij" for _ in range(8)]
+    assert C.loo_centroid_accuracy(torch.randn(80, 64, generator=g), labels) < 0.3
+    cent = torch.randn(10, 64, generator=g)
+    assert C.loo_centroid_accuracy(cent.repeat_interleave(8, 0) + 0.1 * torch.randn(80, 64, generator=g), labels) == 1.0
+
+
+def test_sign_test():
+    assert C.sign_test(0, 0) == 1.0 and C.sign_test(3, 3) == 1.0
+    assert math.isclose(C.sign_test(5, 0), 2 / 32) and math.isclose(C.sign_test(0, 10), 2 / 1024)
 
 
 def test_length_batches_never_mix_lengths():

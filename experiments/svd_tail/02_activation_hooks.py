@@ -80,6 +80,7 @@ delta_norm = {L: torch.zeros(N) for L in deltanet_layers}
 state_norm = {L: torch.zeros(len(items)) for L in deltanet_layers}
 delta_out = torch.zeros(N, H)                         # Ausgang des DeltaNet-Blocks in L33
 rec_out = torch.zeros(N, H)                           # Ausgabe von L33/E228 (ohne Routing-Gewicht), an jeder Stelle
+rec_in = torch.zeros(N, H)                            # Eingang des MoE-Blocks in L33
 
 
 def hooks(i, layer):
@@ -114,6 +115,7 @@ def hooks(i, layer):
                 else:
                     hidden = act(x @ gu[e, :I].T) * (x @ gu[e, I:].T)
                     rec_out[rows] = (hidden @ mod.experts.down_proj[e].T).float().cpu()
+                    rec_in[rows] = x.float().cpu()
 
         handles += [layer.mlp.gate.register_forward_hook(on_router), layer.mlp.register_forward_pre_hook(on_moe_input)]
     return handles
@@ -322,7 +324,7 @@ probe_summary["nfd_control"] = {"texts": len(fon_ids), "identical_token_ids_afte
 
 # ----------------------------------------------------------------------------- Character-Lookup-Zentroide (Braille)
 def lookup_rows(ks):
-    """Stellen, an denen das Punktmuster-Byte einer Braille-Zelle vorhergesagt wird, mit ihrem Buchstaben."""
+    """Stellen, an denen das Punktmuster-Byte einer Braille-Zelle vorhergesagt wird (Token A0), mit ihrem Buchstaben."""
     rows, letters = [], []
     for k in ks:
         r, l = P.braille_rows(tok, items[k], int(start[k]))
@@ -331,15 +333,20 @@ def lookup_rows(ks):
     return torch.tensor(rows), letters
 
 
-lookup = {}
+# Vorab festgelegt: Ausgabe von L33/E228 an der Stelle, die das Punktmuster-Byte vorhersagt. Die übrigen Stellen und
+# Größen zeigen, wo der Buchstabe in dieser Schicht überhaupt nach Zentroiden trennbar ist.
+PRIMARY = ("at_A0_predicts_dot_byte", "expert_output")
+quantities = {"expert_output": rec_out, "moe_input": rec_in, "deltanet_output": delta_out}
+lookup = {"primary": {"site": PRIMARY[0], "quantity": PRIMARY[1]}, "sites": P.BRAILLE_SITES}
 for label, ks in (("braille_en", member[("braille_and_hex_anchor", "braille")]),
                   ("braille_fon", member[("fongbe_braille_and_hex_anchor", "braille")]),
                   ("braille_en_and_fon", member[("braille_and_hex_anchor", "braille")] + member[("fongbe_braille_and_hex_anchor", "braille")])):
     rows, letters = lookup_rows(ks)
     w = t_weight[rec["name"]][rows]
-    lookup[label] = dict(C.lookup_scores(rec_out[rows], letters, P.DOTS), routed_share=float((w > 0).float().mean()),
-                         mean_routing_weight=float(w.mean()),
-                         deltanet_output_same_positions=C.lookup_scores(delta_out[rows], letters, P.DOTS))
+    scan = {site: {q: C.lookup_scores(v[rows + shift], letters, P.DOTS) for q, v in quantities.items()}
+            for site, shift in P.BRAILLE_SITES.items()}
+    lookup[label] = dict(scan[PRIMARY[0]][PRIMARY[1]], routed_share=float((w > 0).float().mean()), mean_routing_weight=float(w.mean()),
+                         scan=scan)
 lookup["previous_study"] = {"S_lookup": 0.7181, "S_add": -0.981,
                             "note": "Die Definitionen der Vorstudie liegen nicht vor; die Werte sind nur vergleichbar, wenn sie mit den hier beschriebenen übereinstimmen."}
 
@@ -421,4 +428,5 @@ path, _ = C.write_result(2, cfg, digest, {
     "plots": plots,
 }, stamp)
 print("geschrieben:", path)
-print("Lookup:", {k: (round(v["S_lookup"], 4), round(v["S_add"], 4)) for k, v in lookup.items() if k != "previous_study"})
+print("Lookup:", {k: (round(v["S_lookup"], 4), round(v["S_add"], 4), round(v["loo_centroid_accuracy"], 3))
+                  for k, v in lookup.items() if k.startswith("braille")})

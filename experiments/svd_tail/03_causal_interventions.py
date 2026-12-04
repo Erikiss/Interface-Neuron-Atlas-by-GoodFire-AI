@@ -35,11 +35,22 @@ all_items, _ = P.build(tok, cfg)
 task_items = [it for it in all_items if it["target_ids"]]
 kl_items = [it for it in all_items if it["suite"] == "neg_kl_and_b2_triggers"]
 MAX_TOKENS, CHUNK = 8192, 8
+LOOKUP_SITES = ("at_A0_predicts_dot_byte", "at_dot_byte")   # Stellen der Braille-Zelle, an denen die Zentroide gebildet werden
+H3_FLIP = 0.5                                               # H3: mehr als dieser Anteil der Vektoren wechselt den nächsten Zentroid
 
 
 def as_model(w):
     """Ein ersetztes Gewicht in der Präzision des Modells (gerundet auf bf16), im Rechentyp."""
     return w.float().to(R.weight_dtype).to(R.device, R.dtype)
+
+
+def apply_part(kind, payload, x_rows, y, act):
+    """Ausgabe eines geänderten Experten: mit ersetzten Gewichten aus dem Eingang x_rows oder als Funktion der
+    ursprünglichen Ausgabe y."""
+    if kind == "weights":
+        with torch.inference_mode():
+            return C.expert_out(payload, x_rows.to(R.device, R.dtype), act).float().cpu()
+    return payload(y)
 
 
 def group_of(it):
@@ -113,25 +124,17 @@ def intervene(site, items, build_conditions, reference):
 
     eval_mask = torch.zeros(N, dtype=torch.bool)
     eval_mask[eval_rows] = True
-    ctx = {"weights": weights, "x": x, "idx": idx, "wts": wts, "eval_mask": eval_mask, "act": act, "N": N}
+    ctx = {"weights": weights, "x": x, "idx": idx, "wts": wts, "eval_mask": eval_mask, "act": act, "N": N, "start": start, "items": items}
     conds = build_conditions(ctx)
     for c in conds:                              # Ausgaben aller betroffenen Experten sichern, solange die Schicht geladen ist
         for e, _, _ in c["parts"]:
             routed_rows(e)
 
-    def changed(cond, rows_x, y):
-        """Ausgabe der geänderten Experten an Zeilen mit Eingang rows_x und ursprünglicher Ausgabe y, je Teil."""
-        kind, payload = cond
-        if kind == "weights":
-            with torch.inference_mode():
-                return C.expert_out(payload, rows_x.to(R.device, R.dtype), act).float().cpu()
-        return payload(y)
-
     def delta(cond):
         d = torch.zeros(N, H)
         for e, kind, payload in cond["parts"]:
             rows, w, y = routed_rows(e)
-            d[rows] += w[:, None] * (changed((kind, payload), x[rows], y) - y)
+            d[rows] += w[:, None] * (apply_part(kind, payload, x[rows], y, act) - y)
         return d
 
     # Gegenprobe: Gewichte im Modul ersetzen und die Schicht rechnen ergibt dasselbe wie die Verschiebung
@@ -187,7 +190,7 @@ def intervene(site, items, build_conditions, reference):
                     raise RuntimeError(f"nicht reproduzierbare Baseline: {it['id']} weicht an Schicht {site} vom früheren Lauf ab")
             print(f"  Baseline stimmt mit dem früheren Lauf überein ({len(reference)} Einträge)")
         print(f"  Bedingungen {c0 + len(chunk)}/{len(todo)} fertig, {time.time() - t_start:.0f}s", flush=True)
-    ctx.update(routed_rows=routed_rows, changed=changed, start=start, items=items)
+    ctx.update(routed_rows=routed_rows)
     return conds, finals, cuts, ctx
 
 
@@ -290,6 +293,36 @@ def recoding_conditions(ctx):
                  "oq_int8": lambda y: C.fq_int(y, 8, dim=1), "oq_int4": lambda y: C.fq_int(y, 4, dim=1)}
     for name, fn in out_quant.items():
         conds.append({"name": name, "family": "output_quantization", "parts": [(e, "output", fn)]})
+
+    # Character-Lookup-Zentroide (H3): Ausgabe von E228 je Braille-Zelle, ohne Eingriff und unter jedem Eingriff an E228
+    rows, letters = [], []
+    for k, it in enumerate(ctx["items"]):
+        if it["group"] == "braille":
+            r, l = P.braille_rows(tok, it, ctx["start"][k])
+            rows += r
+            letters += l
+    cos = torch.nn.functional.cosine_similarity
+    base, ctx["lookup_base"] = {}, {"scope": "englische und Fon-Wörter gemeinsam", "n_vectors": len(letters), "n_letters": len(set(letters))}
+    for site in LOOKUP_SITES:
+        at = torch.tensor(rows) + P.BRAILLE_SITES[site]
+        y0 = apply_part("weights", W, ctx["x"][at], None, ctx["act"])
+        cent0 = C.centroids(y0, letters)[1]
+        base[site] = (ctx["x"][at], y0, cent0, C.nearest(y0, cent0))
+        ctx["lookup_base"][site] = {"S_lookup": C.silhouette(y0, letters), "loo_centroid_accuracy": C.loo_centroid_accuracy(y0, letters),
+                                    "chance": 1 / len(set(letters)), "routed_share": float((ctx["idx"][at] == e).any(1).float().mean())}
+    for c in conds:
+        if len(c["parts"]) != 1 or c["parts"][0][0] != e:
+            continue
+        c["lookup"] = {}
+        for site, (xs, y0, cent0, near0) in base.items():
+            y = apply_part(c["parts"][0][1], c["parts"][0][2], xs, y0, ctx["act"])
+            if float(y.norm()) == 0:
+                continue
+            cc = cos(C.centroids(y, letters)[1], cent0, dim=1)
+            c["lookup"][site] = {"S_lookup": C.silhouette(y, letters), "loo_centroid_accuracy": C.loo_centroid_accuracy(y, letters),
+                                 "centroid_cosine_to_baseline": float(cc.mean()), "min_centroid_cosine_to_baseline": float(cc.min()),
+                                 "assignment_flip_rate": float((C.nearest(y, cent0) != near0).float().mean()),
+                                 "output_norm_ratio": float(y.norm() / y0.norm())}
     return conds
 
 
@@ -359,39 +392,15 @@ for g, ids in by_group.items():
     baseline[g]["recoding_expert_routed_share"] = float(routed_mask[rows].float().mean())
     baseline[g]["recoding_expert_mean_routing_weight"] = float(weight_all[rows].mean())
 
-# Character-Lookup-Zentroide unter jedem Eingriff an L33/E228 (H3)
-lk_rows, lk_letters = [], []
-for it in task_items:
-    if it["group"] == "braille":
-        r, l = P.braille_rows(tok, it, start_of[it["id"]])
-        lk_rows += r
-        lk_letters += l
-lk_x = ctx["x"][lk_rows]
-with torch.inference_mode():
-    lk_base = C.expert_out(ctx["weights"](rec["expert"]), lk_x.to(R.device, R.dtype), ctx["act"]).float().cpu()
-uniq, cent_base = C.centroids(lk_base, lk_letters)
-lookup_base = {"scope": "Ausgabe des Experten an den Stellen, die das Punktmuster-Byte vorhersagen; englische und Fon-Wörter gemeinsam",
-               "S_lookup": C.silhouette(lk_base, lk_letters), "n_vectors": len(lk_letters), "n_letters": len(uniq),
-               "nearest_baseline_centroid_accuracy": C.nearest_centroid_accuracy(lk_base, lk_letters, uniq, cent_base)}
-
 conditions = {}
 for c in conds:
     entry = {k: v for k, v in c.items() if k not in ("name", "parts", "selfcheck")}
     entry["groups"] = group_table(results[c["name"]], by_group)
     for g, ids in by_group.items():
         if "exact" in results["baseline"][ids[0]]:
-            entry["groups"][g]["lost"] = sum(results["baseline"][i]["exact"] and not results[c["name"]][i]["exact"] for i in ids)
-            entry["groups"][g]["gained"] = sum(results[c["name"]][i]["exact"] and not results["baseline"][i]["exact"] for i in ids)
-    own = [p for p in c["parts"] if p[0] == rec["expert"]]
-    if own and len(c["parts"]) == 1:
-        y = ctx["changed"]((own[0][1], own[0][2]), lk_x, lk_base)
-        if float(y.norm()) > 0:
-            _, cent = C.centroids(y, lk_letters)
-            entry["lookup"] = {
-                "S_lookup": C.silhouette(y, lk_letters),
-                "nearest_baseline_centroid_accuracy": C.nearest_centroid_accuracy(y, lk_letters, uniq, cent_base),
-                "centroid_cosine_to_baseline": float(torch.nn.functional.cosine_similarity(cent, cent_base, dim=1).mean()),
-                "output_norm_ratio": float(y.norm() / lk_base.norm())}
+            lost = sum(results["baseline"][i]["exact"] and not results[c["name"]][i]["exact"] for i in ids)
+            gained = sum(results[c["name"]][i]["exact"] and not results["baseline"][i]["exact"] for i in ids)
+            entry["groups"][g].update(lost=lost, gained=gained, sign_test_p=C.sign_test(lost, gained))
     conditions[c["name"]] = entry
 per_item = {n: {i: {k: v for k, v in r.items() if k in ("exact", "cer", "entropy", "kl", "token_accuracy")} for i, r in res.items()}
             for n, res in results.items()}
@@ -425,12 +434,16 @@ def h2_table(pre):
 h2 = h2_table("")
 h2_fongbe = h2_table("fongbe_")
 
-h3 = {"baseline_lookup": lookup_base, "conditions": {
-    n: dict(c["lookup"], kl_braille=c["groups"]["braille"]["kl_to_baseline"], exact_braille=c["groups"]["braille"]["exact_match"],
-            exact_base64_decode=c["groups"]["base64_decode"]["exact_match"])
-    for n, c in conditions.items() if c["family"] in ("weight_quantization", "output_quantization", "unquantized_original") and "lookup" in c}}
-h3["abrupt_flip"] = any(v["nearest_baseline_centroid_accuracy"] < 0.5 * lookup_base["nearest_baseline_centroid_accuracy"]
-                        for v in h3["conditions"].values())
+QUANT = ("weight_quantization", "output_quantization", "unquantized_original")
+h3 = {"criterion": f"eine lokale Quantisierung lässt mehr als {H3_FLIP:.0%} der Vektoren den nächsten Ausgangs-Zentroid wechseln",
+      "baseline_lookup": ctx["lookup_base"],
+      "conditions": {n: dict(c["lookup"], **{f"{m}_{g}": c["groups"][g][m] for g in ("braille", "fongbe_braille", "hex", "base64_decode")
+                                             for m in ("exact_match", "kl_to_baseline")})
+                     for n, c in conditions.items() if c["family"] in QUANT}}
+flips = [v[site]["assignment_flip_rate"] for v in h3["conditions"].values() for site in LOOKUP_SITES]
+h3["max_assignment_flip_rate"] = max(flips)
+h3["min_centroid_cosine_to_baseline"] = min(v[site]["min_centroid_cosine_to_baseline"] for v in h3["conditions"].values() for site in LOOKUP_SITES)
+h3["supported"] = bool(max(flips) > H3_FLIP)
 
 # ----------------------------------------------------------------------------- Kontrolle an Schicht 30 (L30/E81, L30/E142)
 control_layer = next(t["layer"] for t in tgts if t["role"] == "stance_b64_debug")
@@ -447,8 +460,11 @@ for c in c_conds:
     control[c["name"]] = entry
 b2 = {"pair": "B2_b64_decode", "kl_last_token": {
     n: {"neg": control[n]["neg_kl_items"]["B2_b64_decode_neg"], "pos": control[n]["neg_kl_items"]["B2_b64_decode_pos"]} for n in control}}
+noise = 10 * noop                                     # KL unter dem Zehnfachen des wirkungslosen Eingriffs gilt als Rauschen
 for n, v in b2["kl_last_token"].items():
-    v["neg_over_pos"] = v["neg"] / v["pos"] if v["pos"] > 0 else None
+    v["above_noise"] = bool(max(v["neg"], v["pos"]) > noise)
+    v["neg_over_pos"] = v["neg"] / v["pos"] if v["above_noise"] and v["pos"] > 0 else None
+b2["noise_floor_kl"] = noise
 cross = {  # H4, kausaler Teil: wirkt das Ausschalten des einen Schaltkreises auf die Aufgaben des anderen?
     f"{rec['name']}_alpha_0.0": {g: conditions["alpha_0.0"]["groups"][g]["kl_to_baseline"] for g in by_group},
     **{n: {g: control[n]["groups"][g]["kl_to_baseline"] for g in by_group} for n in control if n.endswith("alpha_0.0")}}
@@ -475,11 +491,11 @@ for pre, lang in (("", "Englisch"), ("fongbe_", "Fongbe")):
     fig, axes = plt.subplots(1, 3, figsize=(13, 3.9))
     for ax, (metric, title) in zip(axes, METRIC):
         for g, label, color, marker in SERIES:
-            ys = curve(ax, ranks, [f"tail_r{r}" for r in ranks], pre + g, metric, color, marker, f"{label}: Tail entfernt")
+            curve(ax, ranks, [f"tail_r{r}" for r in ranks], pre + g, metric, color, marker, f"{label}: Tail entfernt")
             curve(ax, ranks, [None] + [f"top_damp_r{r}" for r in ranks[1:]], pre + g, metric, color, marker,
                   f"{label}: Spitze gedämpft (gleiche Energie)", style=(0, (2, 2)))
-            if metric == "exact_match":
-                ax.annotate(label, (ranks[-1], ys[-1]), xytext=(6, 0), textcoords="offset points", fontsize=7.5, va="center")
+        if metric == "exact_match":
+            ax.set_ylim(-0.03, 1.03)
         ax.set_xscale("log", base=2)
         ax.set_xticks(ranks, [str(r) for r in ranks])
         ax.invert_xaxis()
@@ -495,7 +511,9 @@ for pre, lang in (("", "Englisch"), ("fongbe_", "Fongbe")):
     fig, axes = plt.subplots(1, 3, figsize=(13, 3.6))
     for ax, (metric, title) in zip(axes, METRIC):
         for g, label, color, marker in SERIES:
-            ys = curve(ax, alphas, [f"alpha_{a}" for a in alphas], pre + g, metric, color, marker, label)
+            curve(ax, alphas, [f"alpha_{a}" for a in alphas], pre + g, metric, color, marker, label)
+        if metric == "exact_match":
+            ax.set_ylim(-0.03, 1.03)
         ax.axvline(1.0, color=C.INK["muted"], linewidth=0.7, linestyle=(0, (2, 3)))
         ax.set_xlabel(f"Skalierung α des Ausgangs von {rec['name']}")
         ax.set_title(title)
@@ -519,7 +537,7 @@ for ax, pre, lang in ((axes[0], "", "Englisch"), (axes[1], "fongbe_", "Fongbe"))
     ax.set_yticks(range(len(rows)), rows, fontsize=7.5)
     ax.invert_yaxis()
 axes[0].legend(loc="upper center", ncol=3, bbox_to_anchor=(1.0, 1.0 + 2.2 / (0.27 * len(rows) + 1.6) * 0.5), fontsize=8)
-fig.suptitle(f"Quantisierung, Störung und Kontroll-Experten: Wirkung auf die Ausgabeverteilung", x=0.01, ha="left", y=1.06, fontsize=11, fontweight="bold")
+fig.suptitle("Quantisierung, Störung und Kontroll-Experten: Wirkung auf die Ausgabeverteilung", x=0.01, ha="left", y=1.06, fontsize=11, fontweight="bold")
 plots.append(f"phase3_{stamp}_quantization_perturbation.png")
 fig.savefig(os.path.join(C.RESULTS, plots[-1])); plt.close(fig)
 
