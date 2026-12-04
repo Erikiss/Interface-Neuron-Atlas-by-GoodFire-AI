@@ -57,6 +57,19 @@ def token_mask(ks):
     return mask
 
 
+# Das Modell ist kausal: gleiche Token-Präfixe (etwa der gemeinsame Anfang eines Aufgaben-Prompts) ergeben gleiche Zeilen.
+# Für Spektren über mehrere Texte zählt jede solche Zeile nur einmal.
+distinct = torch.zeros(N, dtype=torch.bool)
+seen = set()
+for k, s in enumerate(seqs):
+    for i in range(len(s)):
+        key = tuple(s[:i + 1])
+        if key not in seen:
+            seen.add(key)
+            distinct[start[k] + i] = True
+del seen
+
+
 # ----------------------------------------------------------------------------- Hooks
 deltanet_layers = [i for i, t in enumerate(R.tc.layer_types) if t == "linear_attention"]
 route_idx = {L: torch.zeros(N, K, dtype=torch.int16) for L in layers}
@@ -217,7 +230,7 @@ for key, ks in member.items():
                                      "coupling": coupling(mask & answer)}
     per_seq = [spectrum(delta_out[start[k]:start[k + 1]]) for k in ks]
     entry["deltanet_output_L33"] = {
-        "pooled": spectrum(delta_out[mask]),
+        "pooled_distinct_prefixes": dict(spectrum(delta_out[mask & distinct]), rows_with_repeats=int(mask.sum())),
         "per_sequence_mean": {m: float(np.mean([s[m] for s in per_seq])) for m in ("energy_top1", "energy_top8", "effective_rank", "stable_rank")},
         "per_sequence_effective_rank_per_token": float(np.mean([s["effective_rank"] / s["rows"] for s in per_seq]))}
     entry["deltanet_ensemble"] = {"layers": deltanet_layers,
@@ -371,13 +384,15 @@ fig, ax = plt.subplots(figsize=(7.2, 4.2))
 for (name, label), color in zip((("braille_and_hex_anchor/braille", "Braille (en)"), ("base64_decode_vs_copy/base64_decode", "Base64 dekodieren"),
                                  ("natural_text/prose", "Prosa (en)"), ("fongbe_natural_text/prose", "Prosa (Fongbe)")),
                                 (C.INK["blue"], C.INK["orange"], C.INK["aqua"], C.INK["violet"])):
-    s = torch.linalg.svdvals(delta_out[token_mask(member[tuple(name.split("/"))])].double())
+    s = torch.linalg.svdvals(delta_out[token_mask(member[tuple(name.split("/"))]) & distinct].double())
     s = (s / s[0]).numpy()
-    ax.plot(np.arange(1, len(s) + 1), s, color=color, label=label)
+    s = s[:min(len(s), H)]
+    ax.plot(np.arange(1, len(s) + 1), s, color=color, label=f"{label} ({len(s)} Zeilen)")
     ax.annotate(label, (len(s), s[-1]), xytext=(4, 0), textcoords="offset points", fontsize=7.5, va="center")
 ax.set_xscale("log"); ax.set_yscale("log")
+ax.set_ylim(bottom=1e-6)                              # darunter liegt die Auflösung der float32-Aktivierungen
 ax.set_xlabel("Rang i"); ax.set_ylabel("σ_i / σ_1")
-ax.set_title(f"Singulärwerte des DeltaNet-Ausgangs in L{rec['layer']} (alle Token der Gruppe)")
+ax.set_title(f"Singulärwerte des DeltaNet-Ausgangs in L{rec['layer']} (je Gruppe, jedes Token-Präfix einmal)")
 ax.legend(loc="lower left", fontsize=8)
 plots.append(f"phase2_{stamp}_deltanet_output_spectrum.png")
 fig.savefig(os.path.join(C.RESULTS, plots[-1])); plt.close(fig)
