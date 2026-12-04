@@ -4,7 +4,7 @@ Umsetzung des Experiment-Dossiers „Qwen3.6-35B-A3B (SVD-Tail-Spektroskopie, De
 Sub-Token-Fragilität)" als vier eigenständige, deterministische Skripte – mit einer zusätzlichen Fongbe-Spur
 (Fon, gesprochen in Benin) in den Phasen 2 und 3.
 
-Die Ergebnisse und ihre Einordnung stehen in `ERGEBNISSE.md` (folgt, sobald alle Phasen gelaufen sind).
+Die Ergebnisse und ihre Einordnung stehen in [`ERGEBNISSE.md`](ERGEBNISSE.md).
 
 ## Worum es geht
 
@@ -31,7 +31,7 @@ Neg-KL-Subcircuit (L21/E166, L30/E142, L30/E81, L24/E124) im Modell `Qwen/Qwen3.
 | `prompts.py` | Die Prompt-Suites, deterministisch aus festen Listen, dem Seed und dem Fon-Text gebaut. |
 | `data/udhr_fon_eng.json` | Allgemeine Erklärung der Menschenrechte auf Fon und Englisch (Artikel 1 bis 30), Quelle des Fongbe-Materials. |
 | `tests/` | Tests der Bausteine, die ohne Modell laufen. |
-| `results/` | Ergebnisse: `phase<N>_<Zeitstempel>.json`, Abbildungen und Rohdaten (`.npz`). |
+| `results/` | Ergebnisse: `phase<N>_<Zeitstempel>.json`, Abbildungen und Rohdaten (`.npz`). Der GPU-Lauf liegt in `results/gpu_t4/`. |
 
 ## Ausführen
 
@@ -50,15 +50,19 @@ Jede Phase verlangt ein bestandenes Ergebnis der vorherigen Phase **mit demselbe
 ab. Wer `config.yaml` ändert, beginnt also wieder bei Phase 0. Phase 3 prüft zusätzlich, dass das Modell ohne
 Eingriff Token für Token dieselben Ausgaben liefert wie in Phase 2.
 
-Bedarf: 35 GB Platte für den Checkpoint (eine Datei je Schicht, wird bei Bedarf geladen), 15 GB RAM.
-Eine GPU ist nicht nötig. Ist eine da, rechnen die Phasen 2 und 3 dort in bf16.
+Bedarf: 35 GB Platte für den Checkpoint (eine Datei je Schicht, wird bei Bedarf geladen) und 15 GB RAM. Phase 3
+belegte in der Spitze 10,8 GB; der Lauf hatte 13,4 GB zur Verfügung.
+Eine GPU ist nicht nötig. Ist eine da, rechnen die Phasen 2 und 3 dort – ebenfalls in float32, damit die Ergebnisse
+nicht vom Gerät abhängen. Für Colab gibt es `notebooks/svd_tail_gpu.ipynb`; ein Lauf auf einer T4 liegt in
+`results/gpu_t4/` (Phase 2 in 9 Minuten, Phase 3 in 31 Minuten). Der Vergleich mit dem CPU-Lauf steht in
+`ERGEBNISSE.md` unter „CPU gegen GPU".
 
 | Phase | Dauer auf 4 CPU-Kernen | Netz |
 |---|---|---|
 | 0 | 10 s | Header der Schicht-Dateien, ein Experte des bf16-Originals |
 | 1 | 15 min | vier Schicht-Dateien (3,4 GB), Experten des bf16-Originals per Range-Request |
-| 2 | ca. 15 min | alle 40 Schicht-Dateien (35 GB) |
-| 3 | ca. 90 min | ein Experte des bf16-Originals |
+| 2 | 16 min | alle 40 Schicht-Dateien (35 GB) |
+| 3 | 99 min | ein Experte des bf16-Originals |
 
 ## Wie gerechnet wird
 
@@ -83,7 +87,14 @@ wie bei gieriger Erzeugung. CER und Token-Entropie stammen aus diesen Vorhersage
 Experte verschiebt den Ausgang der Schicht um `Routing-Gewicht · (E'(x) − E(x))`. Phase 3 rechnet alle Texte
 einmal bis zur Eingriffsschicht, bildet für jede Bedingung diese Verschiebung und rechnet nur die Schichten
 danach neu. Dass das dem Ersetzen der Gewichte im Modul entspricht, prüft das Skript bei jedem Lauf an einem
-Stapel. Das Routing selbst bleibt unverändert.
+Stapel. Das Routing in der Eingriffsschicht bleibt unverändert.
+
+Jede Bedingung läuft in genau den Stapeln, in denen auch der Lauf ohne Eingriff rechnet. In float32 hängt das
+Ergebnis eines Textes leicht davon ab, welche anderen Texte im selben Stapel liegen: In einem Lauf, in dem sich
+mehrere Bedingungen einen Stapel teilten, wich ein wirkungsloser Eingriff (Ausgang mal 1) bei einem Text um
+4,2 · 10⁻⁵ KL von der Baseline ab. Mit gleichen Stapeln ist die Abweichung exakt null. Das Skript rechnet die
+beiden wirkungslosen Eingriffe (Ausgang mal 1, Rekonstruktion mit vollem Rang) deshalb im ersten Durchgang und
+bricht ab, wenn sie die Ausgabe verändern.
 
 ## Die Fongbe-Spur
 
@@ -103,8 +114,9 @@ Phase 3 wertet alle Eingriffe getrennt für Englisch und Fongbe aus.
 ## Abweichungen vom Dossier
 
 - **Kein ganzes Modell im Speicher, CPU statt GPU.** Die Rechnung lief auf 4 CPU-Kernen mit 15 GB RAM,
-  schichtweise wie oben beschrieben. Gerechnet wird dort in float32 mit auf bf16 gerundeten Gewichten;
-  `attn_implementation` ist `sdpa`. Die „VRAM-Auslastung" ist deshalb eine RAM-Angabe.
+  schichtweise wie oben beschrieben. Gerechnet wird in float32 mit auf bf16 gerundeten Gewichten;
+  `attn_implementation` ist `sdpa`. Die „VRAM-Auslastung" ist deshalb eine RAM-Angabe. Die Phasen 2 und 3 liefen
+  zusätzlich auf einer T4 (16 GB), ebenfalls schichtweise; dort wurden höchstens 5,8 GB GPU-Speicher belegt.
 - **Teacher forcing statt freier Erzeugung** (siehe oben). Für die Exact-Match-Accuracy ist das gleichwertig.
 - **Prompts nachgebaut.** Die Prompts der Vorstudien (`B2_b64_decode_neg`, `C1_coupled_bug_neg`, das
   Braille-Protokoll) und die Definitionen von `S_lookup` und `S_add` liegen nicht im Repository. Die Suite

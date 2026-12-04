@@ -370,7 +370,8 @@ src/neuron_atlas/
   geometry/     tables.py · maps.py · graph.py
   web/          statische Oberfläche (kein Build-Schritt)
 docs/           Datenquellen des Atlas (rekonstruiert), Geometrie-Leitfaden
-notebooks/      colab.ipynb: alles in Google Colab
+notebooks/      colab.ipynb: alles in Google Colab · svd_tail_gpu.ipynb: Phasen 2 und 3 des SVD-Tail-Experiments auf einer GPU
+experiments/    svd_tail/: Experiment an Qwen3.6-35B-A3B (Skripte, Ergebnisse, Auswertung in ERGEBNISSE.md)
 tests/          Tests mit synthetischen Daten (kein Netz nötig)
 ```
 

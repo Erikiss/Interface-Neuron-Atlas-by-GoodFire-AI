@@ -57,6 +57,19 @@ def token_mask(ks):
     return mask
 
 
+# Das Modell ist kausal: gleiche Token-Präfixe (etwa der gemeinsame Anfang eines Aufgaben-Prompts) ergeben gleiche Zeilen.
+# Für Spektren über mehrere Texte zählt jede solche Zeile nur einmal.
+distinct = torch.zeros(N, dtype=torch.bool)
+seen = set()
+for k, s in enumerate(seqs):
+    for i in range(len(s)):
+        key = tuple(s[:i + 1])
+        if key not in seen:
+            seen.add(key)
+            distinct[start[k] + i] = True
+del seen
+
+
 # ----------------------------------------------------------------------------- Hooks
 deltanet_layers = [i for i, t in enumerate(R.tc.layer_types) if t == "linear_attention"]
 route_idx = {L: torch.zeros(N, K, dtype=torch.int16) for L in layers}
@@ -67,6 +80,7 @@ delta_norm = {L: torch.zeros(N) for L in deltanet_layers}
 state_norm = {L: torch.zeros(len(items)) for L in deltanet_layers}
 delta_out = torch.zeros(N, H)                         # Ausgang des DeltaNet-Blocks in L33
 rec_out = torch.zeros(N, H)                           # Ausgabe von L33/E228 (ohne Routing-Gewicht), an jeder Stelle
+rec_in = torch.zeros(N, H)                            # Eingang des MoE-Blocks in L33
 
 
 def hooks(i, layer):
@@ -101,6 +115,7 @@ def hooks(i, layer):
                 else:
                     hidden = act(x @ gu[e, :I].T) * (x @ gu[e, I:].T)
                     rec_out[rows] = (hidden @ mod.experts.down_proj[e].T).float().cpu()
+                    rec_in[rows] = x.float().cpu()
 
         handles += [layer.mlp.gate.register_forward_hook(on_router), layer.mlp.register_forward_pre_hook(on_moe_input)]
     return handles
@@ -217,7 +232,7 @@ for key, ks in member.items():
                                      "coupling": coupling(mask & answer)}
     per_seq = [spectrum(delta_out[start[k]:start[k + 1]]) for k in ks]
     entry["deltanet_output_L33"] = {
-        "pooled": spectrum(delta_out[mask]),
+        "pooled_distinct_prefixes": dict(spectrum(delta_out[mask & distinct]), rows_with_repeats=int(mask.sum())),
         "per_sequence_mean": {m: float(np.mean([s[m] for s in per_seq])) for m in ("energy_top1", "energy_top8", "effective_rank", "stable_rank")},
         "per_sequence_effective_rank_per_token": float(np.mean([s["effective_rank"] / s["rows"] for s in per_seq]))}
     entry["deltanet_ensemble"] = {"layers": deltanet_layers,
@@ -309,7 +324,7 @@ probe_summary["nfd_control"] = {"texts": len(fon_ids), "identical_token_ids_afte
 
 # ----------------------------------------------------------------------------- Character-Lookup-Zentroide (Braille)
 def lookup_rows(ks):
-    """Stellen, an denen das Punktmuster-Byte einer Braille-Zelle vorhergesagt wird, mit ihrem Buchstaben."""
+    """Stellen, an denen das Punktmuster-Byte einer Braille-Zelle vorhergesagt wird (Token A0), mit ihrem Buchstaben."""
     rows, letters = [], []
     for k in ks:
         r, l = P.braille_rows(tok, items[k], int(start[k]))
@@ -318,15 +333,20 @@ def lookup_rows(ks):
     return torch.tensor(rows), letters
 
 
-lookup = {}
+# Vorab festgelegt: Ausgabe von L33/E228 an der Stelle, die das Punktmuster-Byte vorhersagt. Die übrigen Stellen und
+# Größen zeigen, wo der Buchstabe in dieser Schicht überhaupt nach Zentroiden trennbar ist.
+PRIMARY = ("at_A0_predicts_dot_byte", "expert_output")
+quantities = {"expert_output": rec_out, "moe_input": rec_in, "deltanet_output": delta_out}
+lookup = {"primary": {"site": PRIMARY[0], "quantity": PRIMARY[1]}, "sites": P.BRAILLE_SITES}
 for label, ks in (("braille_en", member[("braille_and_hex_anchor", "braille")]),
                   ("braille_fon", member[("fongbe_braille_and_hex_anchor", "braille")]),
                   ("braille_en_and_fon", member[("braille_and_hex_anchor", "braille")] + member[("fongbe_braille_and_hex_anchor", "braille")])):
     rows, letters = lookup_rows(ks)
     w = t_weight[rec["name"]][rows]
-    lookup[label] = dict(C.lookup_scores(rec_out[rows], letters, P.DOTS), routed_share=float((w > 0).float().mean()),
-                         mean_routing_weight=float(w.mean()),
-                         deltanet_output_same_positions=C.lookup_scores(delta_out[rows], letters, P.DOTS))
+    scan = {site: {q: C.lookup_scores(v[rows + shift], letters, P.DOTS) for q, v in quantities.items()}
+            for site, shift in P.BRAILLE_SITES.items()}
+    lookup[label] = dict(scan[PRIMARY[0]][PRIMARY[1]], routed_share=float((w > 0).float().mean()), mean_routing_weight=float(w.mean()),
+                         scan=scan)
 lookup["previous_study"] = {"S_lookup": 0.7181, "S_add": -0.981,
                             "note": "Die Definitionen der Vorstudie liegen nicht vor; die Werte sind nur vergleichbar, wenn sie mit den hier beschriebenen übereinstimmen."}
 
@@ -371,13 +391,15 @@ fig, ax = plt.subplots(figsize=(7.2, 4.2))
 for (name, label), color in zip((("braille_and_hex_anchor/braille", "Braille (en)"), ("base64_decode_vs_copy/base64_decode", "Base64 dekodieren"),
                                  ("natural_text/prose", "Prosa (en)"), ("fongbe_natural_text/prose", "Prosa (Fongbe)")),
                                 (C.INK["blue"], C.INK["orange"], C.INK["aqua"], C.INK["violet"])):
-    s = torch.linalg.svdvals(delta_out[token_mask(member[tuple(name.split("/"))])].double())
+    s = torch.linalg.svdvals(delta_out[token_mask(member[tuple(name.split("/"))]) & distinct].double())
     s = (s / s[0]).numpy()
-    ax.plot(np.arange(1, len(s) + 1), s, color=color, label=label)
+    s = s[:min(len(s), H)]
+    ax.plot(np.arange(1, len(s) + 1), s, color=color, label=f"{label} ({len(s)} Zeilen)")
     ax.annotate(label, (len(s), s[-1]), xytext=(4, 0), textcoords="offset points", fontsize=7.5, va="center")
 ax.set_xscale("log"); ax.set_yscale("log")
+ax.set_ylim(bottom=1e-6)                              # darunter liegt die Auflösung der float32-Aktivierungen
 ax.set_xlabel("Rang i"); ax.set_ylabel("σ_i / σ_1")
-ax.set_title(f"Singulärwerte des DeltaNet-Ausgangs in L{rec['layer']} (alle Token der Gruppe)")
+ax.set_title(f"Singulärwerte des DeltaNet-Ausgangs in L{rec['layer']} (je Gruppe, jedes Token-Präfix einmal)")
 ax.legend(loc="lower left", fontsize=8)
 plots.append(f"phase2_{stamp}_deltanet_output_spectrum.png")
 fig.savefig(os.path.join(C.RESULTS, plots[-1])); plt.close(fig)
@@ -406,4 +428,5 @@ path, _ = C.write_result(2, cfg, digest, {
     "plots": plots,
 }, stamp)
 print("geschrieben:", path)
-print("Lookup:", {k: (round(v["S_lookup"], 4), round(v["S_add"], 4)) for k, v in lookup.items() if k != "previous_study"})
+print("Lookup:", {k: (round(v["S_lookup"], 4), round(v["S_add"], 4), round(v["loo_centroid_accuracy"], 3))
+                  for k, v in lookup.items() if k.startswith("braille")})

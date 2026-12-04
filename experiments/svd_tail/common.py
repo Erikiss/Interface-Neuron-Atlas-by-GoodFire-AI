@@ -12,6 +12,7 @@ import hashlib
 import json
 import math
 import os
+import resource
 import subprocess
 import time
 import urllib.request
@@ -218,6 +219,7 @@ def memory_report(device):
         mem = {line.split(":")[0]: int(line.split()[1]) for line in f}
     out["ram_total_gib"] = round(mem["MemTotal"] / 2**20, 2)
     out["ram_available_gib"] = round(mem["MemAvailable"] / 2**20, 2)
+    out["process_peak_rss_gib"] = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**20, 2)
     if torch.device(device).type == "cuda":
         free, total = torch.cuda.mem_get_info(device)
         out["vram_total_gib"], out["vram_free_gib"] = round(total / 2**30, 2), round(free / 2**30, 2)
@@ -232,8 +234,10 @@ class Runner:
     Eingaben angewandt und dann durch die nächste ersetzt. Die Schichten sind die Module aus transformers
     (Qwen3_5MoeDecoderLayer); Hooks sitzen also an den echten Modulen.
 
-    Gewichte: FP8 mal Blockskala, gerundet auf `cfg['dtype']` (bf16). Gerechnet wird auf der GPU in diesem Typ,
-    auf der CPU in float32. Eingaben sind Listen von Tensoren [B, T, H] ohne Auffüllung (gleiche Länge je Tensor).
+    Gewichte: FP8 mal Blockskala, gerundet auf `cfg['dtype']` (bf16). Gerechnet wird in float32, auf der GPU wie auf
+    der CPU: So hängen die Ergebnisse nicht vom Gerät ab, und Eingriffe lassen sich gegen den Lauf ohne Eingriff prüfen,
+    ohne dass bf16-Rundung die Unterschiede überdeckt. Eingaben sind Listen von Tensoren [B, T, H] ohne Auffüllung
+    (gleiche Länge je Tensor).
     """
 
     def __init__(self, ckpt, cfg, device=None, log=print):
@@ -242,7 +246,9 @@ class Runner:
         self.M, self.ckpt, self.cfg, self.log = M, ckpt, cfg, log
         self.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
         self.weight_dtype = getattr(torch, cfg["dtype"])
-        self.dtype = self.weight_dtype if self.device.type == "cuda" else torch.float32
+        self.dtype = torch.float32
+        if self.device.type == "cuda":              # volles float32 auch in der Faltung des DeltaNet (kein TF32)
+            torch.backends.cuda.matmul.allow_tf32 = torch.backends.cudnn.allow_tf32 = False
         for f in ("config.json", "tokenizer.json", "tokenizer_config.json", "vocab.json", "merges.txt", "chat_template.jinja"):
             ckpt.local(f)
         self.tok = AutoTokenizer.from_pretrained(ckpt.dir)
@@ -360,15 +366,15 @@ class Runner:
         return hs
 
     def logits(self, h):
-        """Endnorm und Ausgabematrix für Zeilen h [N, H] -> Logits [N, V] (float32)."""
+        """Endnorm und Ausgabematrix für Zeilen h [N, H] -> Logits [N, V] (float32, auf der CPU)."""
         if not hasattr(self, "_head"):
             self._norm_w = self.ckpt.raw(PREFIX + "norm.weight").to(self.device, torch.float32)
             self._head = self.ckpt.raw("lm_head.weight").to(self.device, self.dtype)
             self._embed = None
         with torch.inference_mode():
-            x = h.float()
+            x = h.to(self.device, torch.float32)
             x = x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + self.tc.rms_norm_eps) * (1.0 + self._norm_w)
-            out = (x.to(self.dtype) @ self._head.T).float()
+            out = (x.to(self.dtype) @ self._head.T).float().cpu()
         if not torch.isfinite(out).all():
             raise FloatingPointError("NaN oder Inf in den Logits")
         return out
@@ -485,13 +491,38 @@ def lookup_scores(vectors, labels, dots):
     fit = feats @ torch.linalg.lstsq(feats, cent).solution
     return {"n_vectors": len(labels), "n_letters": len(uniq), "S_lookup": silhouette(vectors, labels), "S_add": 1 - sse / sst,
             "additive_r2_in_sample": float(1 - (cent - fit).pow(2).sum() / (cent - cent.mean(0)).pow(2).sum()),
-            "nearest_centroid_accuracy": nearest_centroid_accuracy(vectors, labels, uniq, cent)}
+            "loo_centroid_accuracy": loo_centroid_accuracy(vectors, labels), "chance": 1 / len(uniq)}
 
 
-def nearest_centroid_accuracy(vectors, labels, uniq, cent):
-    """Anteil der Vektoren, deren nächster Zentroid (Kosinus) der ihres Buchstabens ist."""
-    near = (torch.nn.functional.normalize(vectors.double(), dim=1) @ torch.nn.functional.normalize(cent, dim=1).T).argmax(1)
-    return sum(uniq[j] == lab for j, lab in zip(near.tolist(), labels)) / len(labels)
+def nearest(vectors, cent):
+    """Index des nächsten Zentroids (Kosinus) je Vektor."""
+    return (torch.nn.functional.normalize(vectors.double(), dim=1) @ torch.nn.functional.normalize(cent.double(), dim=1).T).argmax(1)
+
+
+def loo_centroid_accuracy(vectors, labels):
+    """Anteil der Vektoren, deren nächster Zentroid (Kosinus) der ihres Buchstabens ist. Der Vektor selbst ist aus
+    seinem Zentroid herausgenommen; Buchstaben mit nur einem Vertreter zählen nicht."""
+    uniq = sorted(set(labels))
+    idx = torch.tensor([uniq.index(lab) for lab in labels])
+    onehot = torch.nn.functional.one_hot(idx, len(uniq)).double()
+    v = vectors.double()
+    sums, counts = onehot.T @ v, onehot.sum(0)
+    hit = n = 0
+    for i in range(len(labels)):
+        if counts[idx[i]] < 2:
+            continue
+        cent = sums / counts[:, None]
+        cent[idx[i]] = (sums[idx[i]] - v[i]) / (counts[idx[i]] - 1)
+        hit += int(nearest(v[i:i + 1], cent)) == int(idx[i])
+        n += 1
+    return hit / n
+
+
+def sign_test(lost, gained):
+    """Zweiseitiger exakter Vorzeichentest (McNemar) für gepaarte Treffer: p-Wert unter der Annahme, dass ein Eintrag
+    ebenso leicht verloren geht wie hinzukommt."""
+    n, k = lost + gained, min(lost, gained)
+    return min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n) if n else 1.0
 
 
 # ----------------------------------------------------------------------------- Verhalten an den Soll-Stellen

@@ -34,12 +34,25 @@ H, I, E, K = R.tc.hidden_size, R.tc.moe_intermediate_size, R.tc.num_experts, R.t
 all_items, _ = P.build(tok, cfg)
 task_items = [it for it in all_items if it["target_ids"]]
 kl_items = [it for it in all_items if it["suite"] == "neg_kl_and_b2_triggers"]
-MAX_TOKENS, CHUNK = 8192, 8
+MAX_TOKENS = 4096                                           # Token je Stapel; eine DeltaNet-Schicht braucht dafür kurzzeitig rund 2 GB
+CHUNK = 4 if R.device.type == "cpu" else 16                 # Bedingungen je Durchgang durch die Schichten nach dem Eingriff
+EVAL_ROWS = 256                                             # Auswertungsstellen je Aufruf der Ausgabematrix (1 MB Logits je Stelle)
+LOOKUP_SITES = ("at_A0_predicts_dot_byte", "at_dot_byte")   # Stellen der Braille-Zelle, an denen die Zentroide gebildet werden
+H3_FLIP = 0.5                                               # H3: mehr als dieser Anteil der Vektoren wechselt den nächsten Zentroid
 
 
 def as_model(w):
     """Ein ersetztes Gewicht in der Präzision des Modells (gerundet auf bf16), im Rechentyp."""
     return w.float().to(R.weight_dtype).to(R.device, R.dtype)
+
+
+def apply_part(kind, payload, x_rows, y, act):
+    """Ausgabe eines geänderten Experten: mit ersetzten Gewichten aus dem Eingang x_rows oder als Funktion der
+    ursprünglichen Ausgabe y."""
+    if kind == "weights":
+        with torch.inference_mode():
+            return C.expert_out(payload, x_rows.to(R.device, R.dtype), act).float().cpu()
+    return payload(y)
 
 
 def group_of(it):
@@ -113,25 +126,17 @@ def intervene(site, items, build_conditions, reference):
 
     eval_mask = torch.zeros(N, dtype=torch.bool)
     eval_mask[eval_rows] = True
-    ctx = {"weights": weights, "x": x, "idx": idx, "wts": wts, "eval_mask": eval_mask, "act": act, "N": N}
+    ctx = {"weights": weights, "x": x, "idx": idx, "wts": wts, "eval_mask": eval_mask, "act": act, "N": N, "start": start, "items": items}
     conds = build_conditions(ctx)
     for c in conds:                              # Ausgaben aller betroffenen Experten sichern, solange die Schicht geladen ist
         for e, _, _ in c["parts"]:
             routed_rows(e)
 
-    def changed(cond, rows_x, y):
-        """Ausgabe der geänderten Experten an Zeilen mit Eingang rows_x und ursprünglicher Ausgabe y, je Teil."""
-        kind, payload = cond
-        if kind == "weights":
-            with torch.inference_mode():
-                return C.expert_out(payload, rows_x.to(R.device, R.dtype), act).float().cpu()
-        return payload(y)
-
     def delta(cond):
         d = torch.zeros(N, H)
         for e, kind, payload in cond["parts"]:
             rows, w, y = routed_rows(e)
-            d[rows] += w[:, None] * (changed((kind, payload), x[rows], y) - y)
+            d[rows] += w[:, None] * (apply_part(kind, payload, x[rows], y, act) - y)
         return d
 
     # Gegenprobe: Gewichte im Modul ersetzen und die Schicht rechnen ergibt dasselbe wie die Verschiebung
@@ -159,18 +164,15 @@ def intervene(site, items, build_conditions, reference):
     if not (moved > 0 and err < 0.02 * moved):
         raise RuntimeError(f"Eingriff über die Verschiebung weicht vom Ersetzen der Gewichte ab ({err:.2e} bei {moved:.2e})")
 
-    finals = {}
-    todo = [{"name": "baseline", "parts": []}] + conds
+    finals, noop = {}, {}
+    todo = [{"name": "baseline", "parts": []}] + sorted(conds, key=lambda c: "noop_below" not in c)   # wirkungslose Eingriffe zuerst
     for c0 in range(0, len(todo), CHUNK):
         chunk = todo[c0:c0 + CHUNK]
         variants = [base + delta(c) if c["parts"] else base for c in chunk]
         hs_c, where = [], []
-        for b, g in enumerate(groups):
-            T = len(seqs[g[0]])
-            block = torch.stack([v[rows_of[b]].reshape(len(g), T, H) for v in variants]).reshape(-1, T, H)
-            per = max(1, MAX_TOKENS // T)
-            for s in range(0, block.shape[0], per):
-                hs_c.append(block[s:s + per].to(R.device, R.dtype))
+        for b, g in enumerate(groups):           # jede Bedingung in denselben Stapeln wie ohne Eingriff: das Ergebnis eines
+            for v in variants:                   # Textes hängt in float32 leicht davon ab, was sonst im Stapel liegt
+                hs_c.append(v[rows_of[b]].reshape(len(g), -1, H).to(R.device, R.dtype))
                 where.append(b)
         del variants
         R.run(hs_c, site + 1, R.n_layers)
@@ -186,27 +188,42 @@ def intervene(site, items, build_conditions, reference):
                 if it["id"] in reference and R.logits(finals["baseline"][cuts[k]:cuts[k + 1]]).argmax(-1).tolist() != reference[it["id"]]:
                     raise RuntimeError(f"nicht reproduzierbare Baseline: {it['id']} weicht an Schicht {site} vom früheren Lauf ab")
             print(f"  Baseline stimmt mit dem früheren Lauf überein ({len(reference)} Einträge)")
-        print(f"  Bedingungen {c0 + len(chunk)}/{len(todo)} fertig, {time.time() - t_start:.0f}s", flush=True)
-    ctx.update(routed_rows=routed_rows, changed=changed, start=start, items=items)
+        for c in chunk:
+            if "noop_below" in c:                # ein wirkungsloser Eingriff darf die Ausgabe nicht verändern
+                noop[c["name"]] = max(r["kl"] for r in evaluate(items, [c], finals, cuts, score=False)[c["name"]].values())
+                print(f"  wirkungsloser Eingriff {c['name']}: größte KL je Eintrag {noop[c['name']]:.2e}", flush=True)
+                if not noop[c["name"]] < c["noop_below"]:
+                    raise RuntimeError(f"wirkungsloser Eingriff {c['name']} verändert die Ausgabe: KL {noop[c['name']]:.2e}")
+        R.memory.append(dict(C.memory_report(R.device), at=f"Schicht {site}: {c0 + len(chunk)} von {len(todo)} Bedingungen"))
+        print(f"  Bedingungen {c0 + len(chunk)}/{len(todo)} fertig, {time.time() - t_start:.0f}s | {R.memory[-1]}", flush=True)
+    ctx.update(routed_rows=routed_rows, noop=noop)
     return conds, finals, cuts, ctx
 
 
-def evaluate(items, conds, finals, cuts):
-    """Kennzahlen je Bedingung und Eintrag; KL ist KL(ohne Eingriff || mit Eingriff) an den Auswertungsstellen."""
+def evaluate(items, conds, finals, cuts, score=True):
+    """Kennzahlen je Bedingung und Eintrag; KL ist KL(ohne Eingriff || mit Eingriff) an den Auswertungsstellen.
+    Gerechnet wird in Blöcken ganzer Einträge: jeder Aufruf der Ausgabematrix liest 2 GB."""
     names = ["baseline"] + [c["name"] for c in conds]
     out = {n: {} for n in names}
-    for k, it in enumerate(items):
-        sl = slice(cuts[k], cuts[k + 1])
-        base_logits = R.logits(finals["baseline"][sl])
+    k0 = 0
+    for k1 in range(1, len(items) + 1):
+        if k1 < len(items) and cuts[k1 + 1] - cuts[k0] <= EVAL_ROWS:
+            continue
+        a, b = cuts[k0], cuts[k1]
+        base_logits = R.logits(finals["baseline"][a:b])
         base_logp = torch.log_softmax(base_logits, dim=-1)
+        base_p, base_top = base_logp.exp(), base_logp.argmax(-1)
         for n in names:
-            logits = base_logits if n == "baseline" else R.logits(finals[n][sl])
+            logits = base_logits if n == "baseline" else R.logits(finals[n][a:b])
             logp = torch.log_softmax(logits, dim=-1)
-            row = {"kl": float((base_logp.exp() * (base_logp - logp)).sum(-1).mean()),
-                   "top1_changed": float((logp.argmax(-1) != base_logp.argmax(-1)).float().mean())}
-            if it["target_ids"]:
-                row.update(C.score(tok, logits, it["target_ids"], it["meta"]["answer"]))
-            out[n][it["id"]] = row
+            kl, changed = (base_p * (base_logp - logp)).sum(-1), (logp.argmax(-1) != base_top).float()
+            for k in range(k0, k1):
+                it, sl = items[k], slice(cuts[k] - a, cuts[k + 1] - a)
+                row = {"kl": float(kl[sl].mean()), "top1_changed": float(changed[sl].mean())}
+                if score and it["target_ids"]:
+                    row.update(C.score(tok, logits[sl], it["target_ids"], it["meta"]["answer"]))
+                out[n][it["id"]] = row
+        k0 = k1
     return out
 
 
@@ -228,6 +245,8 @@ def recoding_conditions(ctx):
     for r in cfg["ablation_ranks"]:
         conds.append({"name": f"tail_r{r}", "family": "tail_ablation", "rank": r, "retained_norm": retained(r),
                       "selfcheck": r == cfg["ablation_ranks"][3], "parts": [(e, "weights", tuple(tail(p, r) for p in parts))]})
+        if r == I:
+            conds[-1]["noop_below"] = 1e-3       # voller Rang: nur die Rundung der Rekonstruktion
     for r in cfg["per_matrix_ranks"]:
         for m in range(3):
             w = tuple(tail(parts[j], r) if j == m else W[j] for j in range(3))
@@ -258,7 +277,9 @@ def recoding_conditions(ctx):
     # Routing-Sweep und Störung des Ausgangs
     for a in cfg["alpha_sweep"]:
         conds.append({"name": f"alpha_{a}", "family": "alpha_sweep", "alpha": a, "parts": [(e, "output", lambda y, a=a: a * y)]})
-    U_top = parts[2][0][:, :cfg["ortho_top_k"]].float()
+        if a == 1:
+            conds[-1]["noop_below"] = 1e-6       # unveränderter Ausgang
+    U_top = parts[2][0][:, :cfg["ortho_top_k"]].float().cpu()
     for seed in range(cfg["ortho_seeds"]):
         g = torch.Generator().manual_seed(cfg["seed"] + seed)
         v = torch.randn(H, generator=g)
@@ -276,7 +297,7 @@ def recoding_conditions(ctx):
              "wq_int8_channel": lambda w: C.fq_int(w, 8, dim=1), "wq_int4_channel": lambda w: C.fq_int(w, 4, dim=1),
              "wq_fp8_e4m3_block128": lambda w: C.fq_fp8(w, "e4m3", block=128)}
     for name, fn in quant.items():
-        q = tuple(as_model(fn(w.float())) for w in W)
+        q = tuple(as_model(fn(w.float().cpu())) for w in W)
         conds.append({"name": name, "family": "weight_quantization",
                       "weight_rel_error": {names[m]: float((q[m].float() - W[m].float()).norm() / W[m].float().norm()) for m in range(3)},
                       "parts": [(e, "weights", q)]})
@@ -290,6 +311,36 @@ def recoding_conditions(ctx):
                  "oq_int8": lambda y: C.fq_int(y, 8, dim=1), "oq_int4": lambda y: C.fq_int(y, 4, dim=1)}
     for name, fn in out_quant.items():
         conds.append({"name": name, "family": "output_quantization", "parts": [(e, "output", fn)]})
+
+    # Character-Lookup-Zentroide (H3): Ausgabe von E228 je Braille-Zelle, ohne Eingriff und unter jedem Eingriff an E228
+    rows, letters = [], []
+    for k, it in enumerate(ctx["items"]):
+        if it["group"] == "braille":
+            r, l = P.braille_rows(tok, it, ctx["start"][k])
+            rows += r
+            letters += l
+    cos = torch.nn.functional.cosine_similarity
+    base, ctx["lookup_base"] = {}, {"scope": "englische und Fon-Wörter gemeinsam", "n_vectors": len(letters), "n_letters": len(set(letters))}
+    for site in LOOKUP_SITES:
+        at = torch.tensor(rows) + P.BRAILLE_SITES[site]
+        y0 = apply_part("weights", W, ctx["x"][at], None, ctx["act"])
+        cent0 = C.centroids(y0, letters)[1]
+        base[site] = (ctx["x"][at], y0, cent0, C.nearest(y0, cent0))
+        ctx["lookup_base"][site] = {"S_lookup": C.silhouette(y0, letters), "loo_centroid_accuracy": C.loo_centroid_accuracy(y0, letters),
+                                    "chance": 1 / len(set(letters)), "routed_share": float((ctx["idx"][at] == e).any(1).float().mean())}
+    for c in conds:
+        if len(c["parts"]) != 1 or c["parts"][0][0] != e:
+            continue
+        c["lookup"] = {}
+        for site, (xs, y0, cent0, near0) in base.items():
+            y = apply_part(c["parts"][0][1], c["parts"][0][2], xs, y0, ctx["act"])
+            if float(y.norm()) == 0:
+                continue
+            cc = cos(C.centroids(y, letters)[1], cent0, dim=1)
+            c["lookup"][site] = {"S_lookup": C.silhouette(y, letters), "loo_centroid_accuracy": C.loo_centroid_accuracy(y, letters),
+                                 "centroid_cosine_to_baseline": float(cc.mean()), "min_centroid_cosine_to_baseline": float(cc.min()),
+                                 "assignment_flip_rate": float((C.nearest(y, cent0) != near0).float().mean()),
+                                 "output_norm_ratio": float(y.norm() / y0.norm())}
     return conds
 
 
@@ -312,16 +363,13 @@ def control_conditions(ctx):
 R.memory.append(dict(C.memory_report(R.device), at="vor dem Hauptlauf"))
 print("Speicher vor dem Hauptlauf:", R.memory[-1])
 main_items = task_items + kl_items
-conds, finals, cuts, ctx = intervene(rec["layer"], main_items, recoding_conditions,
-                                     {it["id"]: phase2["baseline_items"][it["id"]]["pred_ids"] for it in task_items})
+reference = {it["id"]: phase2["baseline_items"][it["id"]]["pred_ids"] for it in task_items}
+conds, finals, cuts, ctx = intervene(rec["layer"], main_items, recoding_conditions, reference)
 results = evaluate(main_items, conds, finals, cuts)
 del finals
 R.memory.append(dict(C.memory_report(R.device), at="nach dem Hauptlauf"))
 
-noop = max(results["alpha_1.0"][it["id"]]["kl"] for it in main_items)
-recon = max(results[f"tail_r{I}"][it["id"]]["kl"] for it in main_items)
-if not (noop < 1e-6 and recon < 1e-3):
-    raise RuntimeError(f"wirkungslose Eingriffe verändern die Ausgabe: alpha=1 KL {noop:.2e}, Rang {I} KL {recon:.2e}")
+noop, recon = ctx["noop"]["alpha_1.0"], ctx["noop"][f"tail_r{I}"]
 print(f"Baseline wie in Phase 2; wirkungslose Eingriffe: alpha=1 KL {noop:.1e}, Rekonstruktion mit Rang {I} KL {recon:.1e}")
 
 by_group = collections.defaultdict(list)
@@ -359,39 +407,15 @@ for g, ids in by_group.items():
     baseline[g]["recoding_expert_routed_share"] = float(routed_mask[rows].float().mean())
     baseline[g]["recoding_expert_mean_routing_weight"] = float(weight_all[rows].mean())
 
-# Character-Lookup-Zentroide unter jedem Eingriff an L33/E228 (H3)
-lk_rows, lk_letters = [], []
-for it in task_items:
-    if it["group"] == "braille":
-        r, l = P.braille_rows(tok, it, start_of[it["id"]])
-        lk_rows += r
-        lk_letters += l
-lk_x = ctx["x"][lk_rows]
-with torch.inference_mode():
-    lk_base = C.expert_out(ctx["weights"](rec["expert"]), lk_x.to(R.device, R.dtype), ctx["act"]).float().cpu()
-uniq, cent_base = C.centroids(lk_base, lk_letters)
-lookup_base = {"scope": "Ausgabe des Experten an den Stellen, die das Punktmuster-Byte vorhersagen; englische und Fon-Wörter gemeinsam",
-               "S_lookup": C.silhouette(lk_base, lk_letters), "n_vectors": len(lk_letters), "n_letters": len(uniq),
-               "nearest_baseline_centroid_accuracy": C.nearest_centroid_accuracy(lk_base, lk_letters, uniq, cent_base)}
-
 conditions = {}
 for c in conds:
-    entry = {k: v for k, v in c.items() if k not in ("name", "parts", "selfcheck")}
+    entry = {k: v for k, v in c.items() if k not in ("name", "parts", "selfcheck", "noop_below")}
     entry["groups"] = group_table(results[c["name"]], by_group)
     for g, ids in by_group.items():
         if "exact" in results["baseline"][ids[0]]:
-            entry["groups"][g]["lost"] = sum(results["baseline"][i]["exact"] and not results[c["name"]][i]["exact"] for i in ids)
-            entry["groups"][g]["gained"] = sum(results[c["name"]][i]["exact"] and not results["baseline"][i]["exact"] for i in ids)
-    own = [p for p in c["parts"] if p[0] == rec["expert"]]
-    if own and len(c["parts"]) == 1:
-        y = ctx["changed"]((own[0][1], own[0][2]), lk_x, lk_base)
-        if float(y.norm()) > 0:
-            _, cent = C.centroids(y, lk_letters)
-            entry["lookup"] = {
-                "S_lookup": C.silhouette(y, lk_letters),
-                "nearest_baseline_centroid_accuracy": C.nearest_centroid_accuracy(y, lk_letters, uniq, cent_base),
-                "centroid_cosine_to_baseline": float(torch.nn.functional.cosine_similarity(cent, cent_base, dim=1).mean()),
-                "output_norm_ratio": float(y.norm() / lk_base.norm())}
+            lost = sum(results["baseline"][i]["exact"] and not results[c["name"]][i]["exact"] for i in ids)
+            gained = sum(results[c["name"]][i]["exact"] and not results["baseline"][i]["exact"] for i in ids)
+            entry["groups"][g].update(lost=lost, gained=gained, sign_test_p=C.sign_test(lost, gained))
     conditions[c["name"]] = entry
 per_item = {n: {i: {k: v for k, v in r.items() if k in ("exact", "cer", "entropy", "kl", "token_accuracy")} for i, r in res.items()}
             for n, res in results.items()}
@@ -425,18 +449,21 @@ def h2_table(pre):
 h2 = h2_table("")
 h2_fongbe = h2_table("fongbe_")
 
-h3 = {"baseline_lookup": lookup_base, "conditions": {
-    n: dict(c["lookup"], kl_braille=c["groups"]["braille"]["kl_to_baseline"], exact_braille=c["groups"]["braille"]["exact_match"],
-            exact_base64_decode=c["groups"]["base64_decode"]["exact_match"])
-    for n, c in conditions.items() if c["family"] in ("weight_quantization", "output_quantization", "unquantized_original") and "lookup" in c}}
-h3["abrupt_flip"] = any(v["nearest_baseline_centroid_accuracy"] < 0.5 * lookup_base["nearest_baseline_centroid_accuracy"]
-                        for v in h3["conditions"].values())
+QUANT = ("weight_quantization", "output_quantization", "unquantized_original")
+h3 = {"criterion": f"eine lokale Quantisierung lässt mehr als {H3_FLIP:.0%} der Vektoren den nächsten Ausgangs-Zentroid wechseln",
+      "baseline_lookup": ctx["lookup_base"],
+      "conditions": {n: dict(c["lookup"], **{f"{m}_{g}": c["groups"][g][m] for g in ("braille", "fongbe_braille", "hex", "base64_decode")
+                                             for m in ("exact_match", "kl_to_baseline")})
+                     for n, c in conditions.items() if c["family"] in QUANT}}
+flips = [v[site]["assignment_flip_rate"] for v in h3["conditions"].values() for site in LOOKUP_SITES]
+h3["max_assignment_flip_rate"] = max(flips)
+h3["min_centroid_cosine_to_baseline"] = min(v[site]["min_centroid_cosine_to_baseline"] for v in h3["conditions"].values() for site in LOOKUP_SITES)
+h3["supported"] = bool(max(flips) > H3_FLIP)
 
 # ----------------------------------------------------------------------------- Kontrolle an Schicht 30 (L30/E81, L30/E142)
 control_layer = next(t["layer"] for t in tgts if t["role"] == "stance_b64_debug")
 print(f"Kontrolllauf an Schicht {control_layer}")
-c_conds, c_finals, c_cuts, c_ctx = intervene(control_layer, main_items, control_conditions,
-                                             {it["id"]: results["baseline"][it["id"]]["pred_ids"] for it in task_items})
+c_conds, c_finals, c_cuts, c_ctx = intervene(control_layer, main_items, control_conditions, reference)
 c_results = evaluate(main_items, c_conds, c_finals, c_cuts)
 del c_finals
 control = {}
@@ -447,8 +474,11 @@ for c in c_conds:
     control[c["name"]] = entry
 b2 = {"pair": "B2_b64_decode", "kl_last_token": {
     n: {"neg": control[n]["neg_kl_items"]["B2_b64_decode_neg"], "pos": control[n]["neg_kl_items"]["B2_b64_decode_pos"]} for n in control}}
+noise = max(1e-6, 10 * noop, 10 * recon)              # so kleine KL-Werte löst die Rechnung in float32 nicht auf
 for n, v in b2["kl_last_token"].items():
-    v["neg_over_pos"] = v["neg"] / v["pos"] if v["pos"] > 0 else None
+    v["above_noise"] = bool(max(v["neg"], v["pos"]) > noise)
+    v["neg_over_pos"] = v["neg"] / v["pos"] if v["above_noise"] and v["pos"] > 0 else None
+b2["noise_floor_kl"] = noise
 cross = {  # H4, kausaler Teil: wirkt das Ausschalten des einen Schaltkreises auf die Aufgaben des anderen?
     f"{rec['name']}_alpha_0.0": {g: conditions["alpha_0.0"]["groups"][g]["kl_to_baseline"] for g in by_group},
     **{n: {g: control[n]["groups"][g]["kl_to_baseline"] for g in by_group} for n in control if n.endswith("alpha_0.0")}}
@@ -475,11 +505,11 @@ for pre, lang in (("", "Englisch"), ("fongbe_", "Fongbe")):
     fig, axes = plt.subplots(1, 3, figsize=(13, 3.9))
     for ax, (metric, title) in zip(axes, METRIC):
         for g, label, color, marker in SERIES:
-            ys = curve(ax, ranks, [f"tail_r{r}" for r in ranks], pre + g, metric, color, marker, f"{label}: Tail entfernt")
+            curve(ax, ranks, [f"tail_r{r}" for r in ranks], pre + g, metric, color, marker, f"{label}: Tail entfernt")
             curve(ax, ranks, [None] + [f"top_damp_r{r}" for r in ranks[1:]], pre + g, metric, color, marker,
                   f"{label}: Spitze gedämpft (gleiche Energie)", style=(0, (2, 2)))
-            if metric == "exact_match":
-                ax.annotate(label, (ranks[-1], ys[-1]), xytext=(6, 0), textcoords="offset points", fontsize=7.5, va="center")
+        if metric == "exact_match":
+            ax.set_ylim(-0.03, 1.03)
         ax.set_xscale("log", base=2)
         ax.set_xticks(ranks, [str(r) for r in ranks])
         ax.invert_xaxis()
@@ -495,7 +525,9 @@ for pre, lang in (("", "Englisch"), ("fongbe_", "Fongbe")):
     fig, axes = plt.subplots(1, 3, figsize=(13, 3.6))
     for ax, (metric, title) in zip(axes, METRIC):
         for g, label, color, marker in SERIES:
-            ys = curve(ax, alphas, [f"alpha_{a}" for a in alphas], pre + g, metric, color, marker, label)
+            curve(ax, alphas, [f"alpha_{a}" for a in alphas], pre + g, metric, color, marker, label)
+        if metric == "exact_match":
+            ax.set_ylim(-0.03, 1.03)
         ax.axvline(1.0, color=C.INK["muted"], linewidth=0.7, linestyle=(0, (2, 3)))
         ax.set_xlabel(f"Skalierung α des Ausgangs von {rec['name']}")
         ax.set_title(title)
@@ -519,7 +551,7 @@ for ax, pre, lang in ((axes[0], "", "Englisch"), (axes[1], "fongbe_", "Fongbe"))
     ax.set_yticks(range(len(rows)), rows, fontsize=7.5)
     ax.invert_yaxis()
 axes[0].legend(loc="upper center", ncol=3, bbox_to_anchor=(1.0, 1.0 + 2.2 / (0.27 * len(rows) + 1.6) * 0.5), fontsize=8)
-fig.suptitle(f"Quantisierung, Störung und Kontroll-Experten: Wirkung auf die Ausgabeverteilung", x=0.01, ha="left", y=1.06, fontsize=11, fontweight="bold")
+fig.suptitle("Quantisierung, Störung und Kontroll-Experten: Wirkung auf die Ausgabeverteilung", x=0.01, ha="left", y=1.06, fontsize=11, fontweight="bold")
 plots.append(f"phase3_{stamp}_quantization_perturbation.png")
 fig.savefig(os.path.join(C.RESULTS, plots[-1])); plt.close(fig)
 
