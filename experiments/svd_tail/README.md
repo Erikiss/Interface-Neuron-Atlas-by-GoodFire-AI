@@ -4,7 +4,7 @@ Umsetzung des Experiment-Dossiers „Qwen3.6-35B-A3B (SVD-Tail-Spektroskopie, De
 Sub-Token-Fragilität)" als vier eigenständige, deterministische Skripte – mit einer zusätzlichen Fongbe-Spur
 (Fon, gesprochen in Benin) in den Phasen 2 und 3.
 
-Die Ergebnisse und ihre Einordnung stehen in `ERGEBNISSE.md` (folgt, sobald alle Phasen gelaufen sind).
+Die Ergebnisse und ihre Einordnung stehen in [`ERGEBNISSE.md`](ERGEBNISSE.md).
 
 ## Worum es geht
 
@@ -58,7 +58,7 @@ nicht vom Gerät abhängen. Für Colab gibt es `notebooks/svd_tail_gpu.ipynb`.
 |---|---|---|
 | 0 | 10 s | Header der Schicht-Dateien, ein Experte des bf16-Originals |
 | 1 | 15 min | vier Schicht-Dateien (3,4 GB), Experten des bf16-Originals per Range-Request |
-| 2 | ca. 15 min | alle 40 Schicht-Dateien (35 GB) |
+| 2 | 16 min | alle 40 Schicht-Dateien (35 GB) |
 | 3 | ca. 90 min | ein Experte des bf16-Originals |
 
 ## Wie gerechnet wird
