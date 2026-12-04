@@ -1,0 +1,408 @@
+{
+ "source": "UDHR in Unicode (https://github.com/unicode-org/udhr, data/udhr/udhr_fon.xml und udhr_eng.xml), abgerufen am 2026-12-04",
+ "note": "Allgemeine Erklärung der Menschenrechte, Artikel 1 bis 30, auf Fon (Fongbe, ISO 639-3 fon) und Englisch; Text unverändert, nur Leerraum vereinheitlicht und nach NFC normalisiert.",
+ "fon": [
+  {
+   "number": 1,
+   "paragraphs": [
+    "Acɛ, susu kpo sisi ɖokpo ɔ kpo wɛ gbɛtɔ bi ɖo ɖò gbɛwiwa tɔn hwenu; ye ɖo linkpɔn bɔ ayi yetɔn mɛ kpe lo bɔ ye ɖo na do alɔ yeɖee ɖi nɔvinɔvi ɖɔhun."
+   ]
+  },
+  {
+   "number": 2,
+   "paragraphs": [
+    "Mɛ ɖokpoɖokpo sixu tuun ɖɔ acɛ, su su kpo sisi ɖee kpo xo e ɖɔ ɖò gbe ta elɔ mɛ ɔ nyi eɖesunɔ sin nu ma ɖe nuɖe kpo ɖi: akɔta, sun nu, nyɔnu, gbɛ e nɔ do e, sinsɛn, nu e lin do toxo wu e, alo linlin ɖevo see b'ɛ nyi to mɛtɔn lɛ alo gbɛ tɔ lɛ tɔn, dɔkunjijɛ, lee e ji mɛ gbɔn e kpodo nu ɖevoɖevo nɛ lɛ kpan.",
+    "Mɔ ɖokpo ɔ, e ɖo na kpɔn do tuto ee e ze jijɔn ayi ɖo to e mɛ e gosin e wu ɖo toxoɖiɖo sin alinu, sɛn e ji to ɔ jijɔn e kpodo sɛn gbɛ ɔ tɔn ɖee ɖɔ nu do to ɔ nu e wɛ a, ɖó to enɛ ɔ ko jɛ ɛɖee si alo e kpo ɖo mɛkannu, alo acɛkpikpa tɔn ma yi haɖéji wu a."
+   ]
+  },
+  {
+   "number": 3,
+   "paragraphs": [
+    "Gbɛtɔ ɖokpoɖokpo ɖo na mɔ gbɛ bo nɔ eɖesu si lo bo na lɛ nyi eɖee."
+   ]
+  },
+  {
+   "number": 4,
+   "paragraphs": [
+    "E sɔ ɖo na hɛn meɖe ɖo mɛkannu alo mɛɖɛ ǎ; mɛkannuninɔ kpodo mɛɖe kpo ɖo alɔ lɛ bi mɛ ɔ sɔ ɖe ǎ."
+   ]
+  },
+  {
+   "number": 5,
+   "paragraphs": [
+    "Gbɛtɔwikukɔn alo ya do nu mɛ kpodo adakacomɛwu kpo sɔ ɖo na ɖe ǎ."
+   ]
+  },
+  {
+   "number": 6,
+   "paragraphs": [
+    "Gbɛtɔ ɔ nusisi wɛ ɖo na nyi ɖo fi bi."
+   ]
+  },
+  {
+   "number": 7,
+   "paragraphs": [
+    "Acɛ ɖokpo ɔ wɛ mɛ bi na ɖo lo bo na nɔ nyi sɛn ɖokpo ɔ; mɔ ɖokpo ɔ mɛɖe na yi gbe nu walɔ e na ɖe mɛ kpo alo ɖee nyi wuɖozɔnumɛ tɔn kpo e lo bo na wa gba sɛn e do ɖo fi e ǎ."
+   ]
+  },
+  {
+   "number": 8,
+   "paragraphs": [
+    "Enyi mɛɖe mɔ ɖɔ e yi acɛ e nyi etɔn bɔ sɛn dodo ee ɖoɔ nu do to tɔn nu ɔ n'ɛ ɔ, e hɛn ɔ e na ylɔ hwɛ ɖo to tɔn mɛ."
+   ]
+  },
+  {
+   "number": 9,
+   "paragraphs": [
+    "E ɖo na ya mɛɖe sin to tɔn mɛ alo e na wli i alo e na su i do ganmɛ ɖo nuɖe kpoun wu ǎ."
+   ]
+  },
+  {
+   "number": 10,
+   "paragraphs": [
+    "E ɖo dandanmɛ bɔ e na se nu ee mɛɖe wa é ɖo hwɛɖɔxɔsa ɖo togumɛ kpa a kwɛɖɔxɔsa enɛ ɔ wɛ ɖo na ɖɔ acɛ e nyi etɔn lɛ é kpodo nu è ɖe na wa lɛ é kpo; mɔ ɖokpo ɔ fi enɛ ɔ wɛ e na ɖɔ nu e wu e ylɔ hwɛ ɛ é ɖé."
+   ]
+  },
+  {
+   "number": 11,
+   "paragraphs": [
+    "Mɛ e e vɛ nu nyanyaɖe do é na to ɖo yi tɔn yi wɛ hwɛ bɔ e na ba do nu lee nu lɛ yi gbɔn e cobo na ylɔ ɛ ɖo hwɛnukɔn; cobonu e ka na ɖɔ hwɛ do e e ɔ, e ɖo na n'ɛ mɛ e na sixu hwlɛnnɛ ɖɔ hwɛnukɔn e.",
+    "Enyi nu e mɛɖe wa ɖ'ayi é ma nyi nu e na sa sɛn do mɛ ɖo hwe enɛ nu ɖi lee sɛn é ji tɔ ɔ alo gbɛ ɔ jijɔn é ɖɔ gbɔn é a ɔ, é ɖo na sɛn gan tɔn ǎ."
+   ]
+  },
+  {
+   "number": 12,
+   "paragraphs": [
+    "E ɖo na ba do nu mɛ ɖi lee jlo mɛ gbɔn e gbɔn xo e kun kpla. Gbɛzinzan mɛtɔn, hɛnnu mɛtɔn, xɔ mɛtɔn alo wɛn mɛtɔn lɛ é ǎ. Mo ɖokpo ɔ e ka ɖɔ na dɔ winnya mɛ bo lɛ kɔn wi mɛtɔn ǎ. Acɛ e nyi gbɛtɔ tɔn e ɖó hwlɛn mɛ ɖo ali enɛ ɔ nu."
+   ]
+  },
+  {
+   "number": 13,
+   "paragraphs": [
+    "Fi e jlɔ mɛɖe ɔ we na nɔ gbɔn bo na lɛ ze nɔtɛn e jlo e ɔ ɖɔ toɖemɛ.",
+    "Mɛɖe ɖo jlo tɔn ɔ é sixu bɛ agban sin to ɖebu mɛ ɖi to tɔn mɛ ɖohun. E jlo e ɔ, e sixu lɛ lɛ kɔ wá xwé."
+   ]
+  },
+  {
+   "number": 14,
+   "paragraphs": [
+    "Enyi ɖo e ɖo gbɛya do nu mɛɖe wɛ kaka bɔ ku hwɛn wan ɖ'e mɛ ɔ, é hɛn ɔ é na hɔn yi to ɖevomɛ bɔ e ɖo na yi i ɖo fi enɛ.",
+    "Amɔ enyi e mɔ ɖo mɛ ɔ jɛ sɛnmɛ nugbo alo e tɛ afɔ sɛn e ji gbɛ̌ e to lɛ bi kplekple sɔ jujɔn ayi é ji e ɔ, é sɔ ɖo acɛ bɔ e na yi i dandan ɖo to ɖevomɛ ǎ."
+   ]
+  },
+  {
+   "number": 15,
+   "paragraphs": [
+    "Gbɛtɔ bi ɖo acɛ bo na nyi toɖè sin vi.",
+    "E sixu hugan mɛɖe bo de e sin tovikɛnmɛ ǎ; mɔ ɖokpo ɔ é hɛn ɔ e na zé eɖee zé ji nu to ɖevo."
+   ]
+  },
+  {
+   "number": 16,
+   "paragraphs": [
+    "Enyi sunnu kpo nyɔnu kpo ɖó wyanwyanxwe ɔ, ye hɛn ɔ, ye na da yeɖee bo dè hɛnnu yetɔn. Akɔta yetɔn, to yetɔn, alo sinsɛn yetɔn ɖo na gbɛ nú ye ǎ. Acɛ ɖokpo lɛ wɛ ye ɖo ɖò yeɖeedida hwenu kpɔnunɔ yetɔn alo yeɖeejodo hwenu.",
+    "Cobonu gbɛtɔ ɖè ná dà ɖè ɔ́, jlo yetɔn mɛ nu wɛ é ɖó na nyi.",
+    "Hɛnnu wɛ nyi sosyɛn nú gbetɔ sin togun; lobɔ togun enɛ ɔ kpodo acɛkpikpa to ɔ tɔn kpan ka ɖo na jɛ hun do jǐ tɔ."
+   ]
+  },
+  {
+   "number": 17,
+   "paragraphs": [
+    "Gbɛtɔ bì, mɛ e ɖɔ ee ɖokponɔ é alo éé ɖo gbɛ kplekpleɖemɛ e, ɖo na ɖo acɛ do nudeji.",
+    "Nǔ é nyi étɔn ɔ mɛɖe sixu tafu i ɖu bo yi ɖo asi tɔn ǎ."
+   ]
+  },
+  {
+   "number": 18,
+   "paragraphs": [
+    "Gbɛtɔ bi ɖo acɛ bo na lɛn nu nu é jlo e kpɔ́n bo d'ayimɛ lobo lɛ sɛ̀n nu e jlo e. Acɛ enɛ ɔ wɛ zɔn bɔ tɔn lɛ lɛ ɖo togunmɛ alo kwɛnkwɛnmɛ gbɔn alɔkpa lɛ bi mɛ ɖi: nunyɛyiyi, walɔ kpo yɛhwɛ sin alinu kpo."
+   ]
+  },
+  {
+   "number": 19,
+   "paragraphs": [
+    "Gbɛtɔ bi ɖo acɛ bo na lin nù é do nuwu bo ka na ɖɔ xo; hǔn mɛɖe ɖo na van nukun dó mɛɖe ǎ. Mɔ dokpo ɔ, mɛ bi ɖo acɛ bo na se bo jlá nù é ɖo jijɛ wɛ ɖo to ɔ mɛ kpo togudo lɛ é kpo. E hɛn wlɛnwin ɖebu ɔ, é na ba bo do se na."
+   ]
+  },
+  {
+   "number": 20,
+   "paragraphs": [
+    "Gbɛtɔ bǐ ɖo acɛ bo na yì kplé. Lobo na lɛ do gbɛ̌ é ma na dɔn hunnyahunnya wa ǎ e.",
+    "E sixu sɔ mɛɖe do gbɛdemɛ gannu gannu ǎ."
+   ]
+  },
+  {
+   "number": 21,
+   "paragraphs": [
+    "Gbɛtɔ bǐ hɛn ɔ, é na gɔ alɔ nu to tɔn bonu é na do yi nukɔn. Eye ɖesu hɛn ɔ é na nɔ nukɔn nu nuwi wa enɛ alo é na ɖe mɛ bɔ é na nɔ do tɔn mɛ.",
+    "Acɛ ɖokpo ɔ wɛ mɛ bi ɖo bo na do wa axɔsuzɔ ɖo to tɔn mɛ.",
+    "Jlo to ɔ tɔn wɛ nyi linlin dodo e ji to ɔ sin acɛkpikpa junjɔn e. Jlo enɛ ɔ, e na ze wema na dó xwiji, do sɛnɖéji bɔ ahizi na tɔn ɖ'emɛ ǎ. Mɔ ɖokpo ɔ, nuwiwa enɛ ɔ, e na nɔ blo e do hwe tɔn nu. Wema enɛ ɔ, e sixu nɔ yɛmɛ bo sɔ alo e lɛ sixu sɔ ɖo togunmɛ lee e na blo gbɔn bo ayi na j'ayi nu wemazetɔ lɛ e."
+   ]
+  },
+  {
+   "number": 22,
+   "paragraphs": [
+    "Gbɛtɔ bǐ ɔ, togunɖemɛ wɛ é ɖe. Enɛ ɔ wu o, nuɖe na do tagba n'i ɖo akwɛlinu, lanmɛ na nɔ ganji k kpodo nunywɛ na ɖo kpo sin alinu ǎ; nu enɛ ɔ wɛ na zɔn bɔ é na tɔ́n nyi. Amɔ kan e van wɛ to ɔ ɖe e kpodo nuwaɖokpo e ɖo toɖeetoɖee kpan sin tɛntin gbɔn tuto e ze ɖo te é kpo to ɔ sin dɔkun lɛ kpo wɛ na zɔn bɔ e na mɔ."
+   ]
+  },
+  {
+   "number": 23,
+   "paragraphs": [
+    "Gbɛtɔ bi ɖo na wa azɔ. Azɔ e ja jlo é wɛ é na wa; sɛn ɖokpo ɔ wɛ na ɖo nu do mɛ bi nu lobɔ é ka do na nɔ azɔgba ǎ.",
+    "Azɔ e mɛɖe wa é sin akwɛ wɛ na ɖu.",
+    "Mɛɖe wa nuɖe ɔ, é na yi nuɖe ɖ'énu dandan. Enɛ ɔ wɛ na zɔn bɔ e na mɔ nu e na do hɛn hɛnnu tɔn na é. E hwedo e ɔ, gbɛtɔ sin togun ɔ na gɔ alɔ nu i ɖo ali ɖevonu.",
+    "Gbɛtɔ bi ɖo acɛ bo na dó azɔjigbɛ alo é hɛn ɔ é na nɔ gbɛ mɔhun ɖee na sixu glɔn nyɔna tɔn lɛ n'i emɛ."
+   ]
+  },
+  {
+   "number": 24,
+   "paragraphs": [
+    "Gbɛtɔ bǐ ɖo acɛ bo na ɖo gbɔjɛhwe nu kpodo ayiɖeɖ'ayi sin hwenu kpan Ganxuxo nabiɖe wɛ é ɖó na wa azɔ na. E ɖo na yi azɔgbɔjɛ hwɛhwɛ bɔ gbɔjɛ enɛ mɛ ɔ, e ka ɖo na nɔ sun akwɛ ɛ."
+   ]
+  },
+  {
+   "number": 25,
+   "paragraphs": [
+    "Gbɛtɔ bǐ ɖo na na ɖó nu e na zɔn bɔ é na hwlɛn eɖee gan ɖo azɔnsi e; lobo na jla nunɔmɛ eɖee tɔn kpo do hɛnnu tɔn kpan ɖó; taji ɔ, ɖo nuɖuɖulinu, avɔdudolinu xɔ e mɛ é na nɔ é sin alinu, azɔn gblegblelinu. Mɔ ɖokpo ɔ, é ɖo na mɔ alɔdo ɖo do azɔmamɔ hwenu, asukuku alo asikuku xɔmɛ nunɔ hwenu, kpukpoxɔmɛ kpodo hwe e nu e ma sɔ sixu wa nǔ bo mɔ nu ǎ é bǐ kpan.",
+    "Vijiji kpo yɔkpɔvumɛ nunɔ kpo bǐ ɖo na mɔ kpatakiɖe. Alɔwlivi kpo ɖo vi e ma da asu cobo ji ǎ lɛ e bi wɛ ɖo acɛ ɖokpo ɔ ɖo xɛ nya ɖo yeji sin alinu."
+   ]
+  },
+  {
+   "number": 26,
+   "paragraphs": [
+    "Gbɛtɔ bǐ ɖ'acɛ nú wemakplɔnkplɔn bɔ wemakplɔnkplɔn ka do na byɔ kwɛ zinzan ǎ; hun nuvɔnnu wɛ é ɖo na nyi. E ɖo na ɖo kplɔn kleunɖe vɔvɔ enɛ ɔ dandanmɛ wɛ é ɖè. Alɔlyɛnzɔ kpo alɔnunɔ kpaa kpo ɖo na vun kan kpé to ɔ mɛ. Wemakplɔnyiji nu alɔ vɔ ɔ, mɛ bi nú wɛ é ɖo na nyi, bɔ e kan na xwedo lee e jɛ xa mɛ ɖokpoɖokpo gbɔn e.",
+    "Wemakplɔnkplɔn ɔ gbɛtɔ sin nukɔnyiyi wɛ é na ba; bo na dɔn gbɛtɔ sin acɛ lɛ yi nukɔn bo jɛ hun dó yě ji. E ɖó ná zɔn bɔ mɔjɛmɛ kpo nuwaɖokpo kpo hwɛsɔkɛmɛ kpo ná těìn xɔntɔn sin walɔ na tiin, bɔ to e ɖo bu lɛ e sín gbɛ̌ ɔ na yi nukɔn bɔ fifa na tiin nú gbɛ ɔ bǐ.",
+    "Vitɔ, vinɔ lɛ wɛ ɖo na ɖè nyǐ kplón e vi yetɔn lɛ na yi é."
+   ]
+  },
+  {
+   "number": 27,
+   "paragraphs": [
+    "Gbɛtɔ bi ɖo acɛ bo ná gɔ alɔ nu tonunywɛ lɛ bi; mɛ bi ɖo na mɔ mɔ ɖagbe e ɖo alɔlyɛnmɛ bo na zan mɔ ɖokpo ɔ, é na sɔ so nú nukɔnyi yi nunyɛ tɔn bo na sixu mɔ nyɔna e ɖ'e mɛ lɛ é ɖě.",
+    "Nu e na tɔn sin nu e mɛɖe gba tamɛ bo blo é ɔ, mɛ ɔ tɔn wɛ e ɖo na nyi; b'ɛ na jɛ hun do nu tɔn ji ɖo nujinjanlinu wɛ à, wemawlan wlan sin alinu wɛ à, alo alɔlyɛn zɔwiwa sin alinu."
+   ]
+  },
+  {
+   "number": 28,
+   "paragraphs": [
+    "Gbɛtɔ bǐ ɖo na ba tuto gbɔn nukɔnyiyi hɛnnu e mɛ ɖe e kpodo gbɛ ɔ bǐ kpan sin alinu bonu acɛ, sisi kpo jlokokonunɔ e xó e ɖɔ ɖɔ wema elɔ mɛ ɔ ni nɔ xwiji."
+   ]
+  },
+  {
+   "number": 29,
+   "paragraphs": [
+    "Togun e mɛ gbɛtɔ ɖe e bɔ nukɔn yiyi tɔn kpo nyɔna tɔn kpo na tɔn sin mɛ é ɔ̀, é ɖo na ɖo nunɔmɛɖè lɛ do wǔ tɔn.",
+    "Đo acɛ e gbɛtɔ ɖo lɛ sin zinzan kpo nunɔ tɔn kpo mɛ ɔ, mɛ ɖokpoɖokpo ɖo na ba jlɛ na bo na nyi sɛn e na zɔn bɔ é ma na tɛ afɔ acɛ nɔzo tɔn tɔn lɛ kpo jlokokonunɔ tɔn tɔn lɛ ji kpo ji ǎ é ɖi lee mɛsisi sin kplɔn byɔ gbɔn é, tuto e ji to ɔ ɖe kpo togun bi kpaa gbɛtɔ lɛ tɔn sin nunɔmɛ byɔ gbɔn e.",
+    "Acɛ, sisi kpo jlokokonunɔ enɛ lɛ ɖo na xwedo su kpodo linlin to ee ɖo bu lɛ tɔn."
+   ]
+  },
+  {
+   "number": 30,
+   "paragraphs": [
+    "Yoɖè, kplekpleɖè, gbɛtɔ goɖokponɔɖè na yi huzu nu e ɖɔ do wema elɔ mɛ e ɖo alɔ tɔn ji bo na mɔ̀ tɛn bo ɖe walɔɖe alo ayiɖe tɔn ee na zɔn bɔ e na mɔ tɛn bo do kpo acɛ, sisi kpodo jlokokɔnunɔ ee xo e ɖɔ ɖo fi e bo hɛn gba ǎ."
+   ]
+  }
+ ],
+ "eng": [
+  {
+   "number": 1,
+   "paragraphs": [
+    "All human beings are born free and equal in dignity and rights. They are endowed with reason and conscience and should act towards one another in a spirit of brotherhood."
+   ]
+  },
+  {
+   "number": 2,
+   "paragraphs": [
+    "Everyone is entitled to all the rights and freedoms set forth in this Declaration, without distinction of any kind, such as race, colour, sex, language, religion, political or other opinion, national or social origin, property, birth or other status.",
+    "Furthermore, no distinction shall be made on the basis of the political, jurisdictional or international status of the country or territory to which a person belongs, whether it be independent, trust, non‐self‐governing or under any other limitation of sovereignty."
+   ]
+  },
+  {
+   "number": 3,
+   "paragraphs": [
+    "Everyone has the right to life, liberty and the security of person."
+   ]
+  },
+  {
+   "number": 4,
+   "paragraphs": [
+    "No one shall be held in slavery or servitude; slavery and the slave trade shall be prohibited in all their forms."
+   ]
+  },
+  {
+   "number": 5,
+   "paragraphs": [
+    "No one shall be subjected to torture or to cruel, inhuman or degrading treatment or punishment."
+   ]
+  },
+  {
+   "number": 6,
+   "paragraphs": [
+    "Everyone has the right to recognition everywhere as a person before the law."
+   ]
+  },
+  {
+   "number": 7,
+   "paragraphs": [
+    "All are equal before the law and are entitled without any discrimination to equal protection of the law. All are entitled to equal protection against any discrimination in violation of this Declaration and against any incitement to such discrimination."
+   ]
+  },
+  {
+   "number": 8,
+   "paragraphs": [
+    "Everyone has the right to an effective remedy by the competent national tribunals for acts violating the fundamental rights granted him by the constitution or by law."
+   ]
+  },
+  {
+   "number": 9,
+   "paragraphs": [
+    "No one shall be subjected to arbitrary arrest, detention or exile."
+   ]
+  },
+  {
+   "number": 10,
+   "paragraphs": [
+    "Everyone is entitled in full equality to a fair and public hearing by an independent and impartial tribunal, in the determination of his rights and obligations and of any criminal charge against him."
+   ]
+  },
+  {
+   "number": 11,
+   "paragraphs": [
+    "Everyone charged with a penal offence has the right to be presumed innocent until proved guilty according to law in a public trial at which he has had all the guarantees necessary for his defence.",
+    "No one shall be held guilty of any penal offence on account of any act or omission which did not constitute a penal offence, under national or international law, at the time when it was committed. Nor shall a heavier penalty be imposed than the one that was applicable at the time the penal offence was committed."
+   ]
+  },
+  {
+   "number": 12,
+   "paragraphs": [
+    "No one shall be subjected to arbitrary interference with his privacy, family, home or correspondence, nor to attacks upon his honour and reputation. Everyone has the right to the protection of the law against such interference or attacks."
+   ]
+  },
+  {
+   "number": 13,
+   "paragraphs": [
+    "Everyone has the right to freedom of movement and residence within the borders of each State.",
+    "Everyone has the right to leave any country, including his own, and to return to his country."
+   ]
+  },
+  {
+   "number": 14,
+   "paragraphs": [
+    "Everyone has the right to seek and to enjoy in other countries asylum from persecution.",
+    "This right may not be invoked in the case of prosecutions genuinely arising from non‐political crimes or from acts contrary to the purposes and principles of the United Nations."
+   ]
+  },
+  {
+   "number": 15,
+   "paragraphs": [
+    "Everyone has the right to a nationality.",
+    "No one shall be arbitrarily deprived of his nationality nor denied the right to change his nationality."
+   ]
+  },
+  {
+   "number": 16,
+   "paragraphs": [
+    "Men and women of full age, without any limitation due to race, nationality or religion, have the right to marry and to found a family. They are entitled to equal rights as to marriage, during marriage and at its dissolution.",
+    "Marriage shall be entered into only with the free and full consent of the intending spouses.",
+    "The family is the natural and fundamental group unit of society and is entitled to protection by society and the State."
+   ]
+  },
+  {
+   "number": 17,
+   "paragraphs": [
+    "Everyone has the right to own property alone as well as in association with others.",
+    "No one shall be arbitrarily deprived of his property."
+   ]
+  },
+  {
+   "number": 18,
+   "paragraphs": [
+    "Everyone has the right to freedom of thought, conscience and religion; this right includes freedom to change his religion or belief, and freedom, either alone or in community with others and in public or private, to manifest his religion or belief in teaching, practice, worship and observance."
+   ]
+  },
+  {
+   "number": 19,
+   "paragraphs": [
+    "Everyone has the right to freedom of opinion and expression; this right includes freedom to hold opinions without interference and to seek, receive and impart information and ideas through any media and regardless of frontiers."
+   ]
+  },
+  {
+   "number": 20,
+   "paragraphs": [
+    "Everyone has the right to freedom of peaceful assembly and association.",
+    "No one may be compelled to belong to an association."
+   ]
+  },
+  {
+   "number": 21,
+   "paragraphs": [
+    "Everyone has the right to take part in the government of his country, directly or through freely chosen representatives.",
+    "Everyone has the right of equal access to public service in his country.",
+    "The will of the people shall be the basis of the authority of government; this will shall be expressed in periodic and genuine elections which shall be by universal and equal suffrage and shall be held by secret vote or by equivalent free voting procedures."
+   ]
+  },
+  {
+   "number": 22,
+   "paragraphs": [
+    "Everyone, as a member of society, has the right to social security and is entitled to realization, through national effort and international co‐operation and in accordance with the organization and resources of each State, of the economic, social and cultural rights indispensable for his dignity and the free development of his personality."
+   ]
+  },
+  {
+   "number": 23,
+   "paragraphs": [
+    "Everyone has the right to work, to free choice of employment, to just and favourable conditions of work and to protection against unemployment.",
+    "Everyone, without any discrimination, has the right to equal pay for equal work.",
+    "Everyone who works has the right to just and favourable remuneration ensuring for himself and his family an existence worthy of human dignity, and supplemented, if necessary, by other means of social protection.",
+    "Everyone has the right to form and to join trade unions for the protection of his interests."
+   ]
+  },
+  {
+   "number": 24,
+   "paragraphs": [
+    "Everyone has the right to rest and leisure, including reasonable limitation of working hours and periodic holidays with pay."
+   ]
+  },
+  {
+   "number": 25,
+   "paragraphs": [
+    "Everyone has the right to a standard of living adequate for the health and well‐being of himself and of his family, including food, clothing, housing and medical care and necessary social services, and the right to security in the event of unemployment, sickness, disability, widowhood, old age or other lack of livelihood in circumstances beyond his control.",
+    "Motherhood and childhood are entitled to special care and assistance. All children, whether born in or out of wedlock, shall enjoy the same social protection."
+   ]
+  },
+  {
+   "number": 26,
+   "paragraphs": [
+    "Everyone has the right to education. Education shall be free, at least in the elementary and fundamental stages. Elementary education shall be compulsory. Technical and professional education shall be made generally available and higher education shall be equally accessible to all on the basis of merit.",
+    "Education shall be directed to the full development of the human personality and to the strengthening of respect for human rights and fundamental freedoms. It shall promote understanding, tolerance and friendship among all nations, racial or religious groups, and shall further the activities of the United Nations for the maintenance of peace.",
+    "Parents have a prior right to choose the kind of education that shall be given to their children."
+   ]
+  },
+  {
+   "number": 27,
+   "paragraphs": [
+    "Everyone has the right freely to participate in the cultural life of the community, to enjoy the arts and to share in scientific advancement and its benefits.",
+    "Everyone has the right to the protection of the moral and material interests resulting from any scientific, literary or artistic production of which he is the author."
+   ]
+  },
+  {
+   "number": 28,
+   "paragraphs": [
+    "Everyone is entitled to a social and international order in which the rights and freedoms set forth in this Declaration can be fully realized."
+   ]
+  },
+  {
+   "number": 29,
+   "paragraphs": [
+    "Everyone has duties to the community in which alone the free and full development of his personality is possible.",
+    "In the exercise of his rights and freedoms, everyone shall be subject only to such limitations as are determined by law solely for the purpose of securing due recognition and respect for the rights and freedoms of others and of meeting the just requirements of morality, public order and the general welfare in a democratic society.",
+    "These rights and freedoms may in no case be exercised contrary to the purposes and principles of the United Nations."
+   ]
+  },
+  {
+   "number": 30,
+   "paragraphs": [
+    "Nothing in this Declaration may be interpreted as implying for any State, group or person any right to engage in any activity or to perform any act aimed at the destruction of any of the rights and freedoms set forth herein."
+   ]
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+# Stand des Laufs, dessen Ergebnisse in results/ liegen (Python 3.13, CPU)
+torch==2.15.0
+transformers==5.26.0
+safetensors==0.8.0
+huggingface_hub==2.5.0
+tokenizers==0.23.3
+numpy==2.5.3
+matplotlib==3.11.2
+PyYAML==6.0.3
+pytest==9.1.1
