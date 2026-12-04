@@ -1,0 +1,36 @@
+model_id: "Qwen/Qwen3.6-35B-A3B-FP8"      # dequantisiert zu bf16 (wie in Vorstudien)
+revision: "c653bba46dfa06e9658dcc0b0dc87fe4685f14a2"
+dtype: "bfloat16"
+recoding_expert:
+  layer_idx: 33                          # Gated-DeltaNet-Layer (33 % 4 == 1)
+  expert_id: 228                         # L33/E228 (Braille/Morse/Hex/Base64)
+  generator_layers: [6, 23, 27]          # Carrier-Heads: L23/K3, L23/K5, L27/K1
+  reader_layers: [36, 37, 38, 39]
+neg_kl_experts:
+  - {layer_idx: 21, expert_id: 166, lead_neuron: 131, role: "upstream_driver"}
+  - {layer_idx: 30, expert_id: 142, lead_neuron: 162, role: "bipolar_relay"}
+  - {layer_idx: 30, expert_id: 81, lead_neuron: 180, role: "stance_b64_debug"}
+  - {layer_idx: 24, expert_id: 124, lead_neuron: 345, role: "atlas_anchor"}
+control_expert_sample_size: 256          # alle Experten pro Ziel-Layer für exakte Z-Scores
+seed: 263310
+
+# Ergänzungen zur Vorlage des Dossiers
+original_model_id: "Qwen/Qwen3.6-35B-A3B"   # unquantisiertes bf16-Original: Rauschboden der FP8-Quantisierung
+original_revision: "345d467b117d1fd5eda9b879a5988de9ae5f47a7"
+z_threshold: 2.5                         # H1
+tail_ranks: [128, 256]                   # tail_energy_ratio_128 / _256
+powerlaw_range: [64, 480]                # Log-Log-Regression für i in [64, 480]
+principal_angles: 16
+ablation_ranks: [512, 384, 256, 128, 64, 32]
+alpha_sweep: [0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0]
+ortho_eps: [0.001, 0.01, 0.1]
+ortho_top_k: 16
+samples_per_suite: 30
+per_matrix_ranks: [256, 128]             # Tail-Ablation je Matrix einzeln
+control_ranks: [256, 128, 64]            # Kontrollen: zufällige und gleich oft geroutete Experten in L33
+random_control_experts: 8
+ortho_seeds: 2
+h2:
+  min_retained_norm: 0.9                 # Frobenius-Norm nach Tail-Ablation
+  sharp_drop: 0.5                        # Recoding/Dekodieren: relativer Einbruch der Exact-Match-Accuracy
+  robust_ratio: 0.5                      # Kopieren: höchstens dieser Anteil des Einbruchs von Recoding/Dekodieren

@@ -1,0 +1,2 @@
+# Checkpoint-Dateien (35 GB) werden beim ersten Lauf geladen und bleiben lokal
+model_cache/
