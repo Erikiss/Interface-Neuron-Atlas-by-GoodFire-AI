@@ -34,7 +34,8 @@ H, I, E, K = R.tc.hidden_size, R.tc.moe_intermediate_size, R.tc.num_experts, R.t
 all_items, _ = P.build(tok, cfg)
 task_items = [it for it in all_items if it["target_ids"]]
 kl_items = [it for it in all_items if it["suite"] == "neg_kl_and_b2_triggers"]
-MAX_TOKENS, CHUNK = 8192, 8
+MAX_TOKENS = 8192
+CHUNK = 8 if R.device.type == "cpu" else 16                 # Bedingungen je Durchgang durch die Schichten nach dem Eingriff
 LOOKUP_SITES = ("at_A0_predicts_dot_byte", "at_dot_byte")   # Stellen der Braille-Zelle, an denen die Zentroide gebildet werden
 H3_FLIP = 0.5                                               # H3: mehr als dieser Anteil der Vektoren wechselt den nächsten Zentroid
 
@@ -261,7 +262,7 @@ def recoding_conditions(ctx):
     # Routing-Sweep und Störung des Ausgangs
     for a in cfg["alpha_sweep"]:
         conds.append({"name": f"alpha_{a}", "family": "alpha_sweep", "alpha": a, "parts": [(e, "output", lambda y, a=a: a * y)]})
-    U_top = parts[2][0][:, :cfg["ortho_top_k"]].float()
+    U_top = parts[2][0][:, :cfg["ortho_top_k"]].float().cpu()
     for seed in range(cfg["ortho_seeds"]):
         g = torch.Generator().manual_seed(cfg["seed"] + seed)
         v = torch.randn(H, generator=g)
@@ -279,7 +280,7 @@ def recoding_conditions(ctx):
              "wq_int8_channel": lambda w: C.fq_int(w, 8, dim=1), "wq_int4_channel": lambda w: C.fq_int(w, 4, dim=1),
              "wq_fp8_e4m3_block128": lambda w: C.fq_fp8(w, "e4m3", block=128)}
     for name, fn in quant.items():
-        q = tuple(as_model(fn(w.float())) for w in W)
+        q = tuple(as_model(fn(w.float().cpu())) for w in W)
         conds.append({"name": name, "family": "weight_quantization",
                       "weight_rel_error": {names[m]: float((q[m].float() - W[m].float()).norm() / W[m].float().norm()) for m in range(3)},
                       "parts": [(e, "weights", q)]})

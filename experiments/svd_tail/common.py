@@ -232,8 +232,10 @@ class Runner:
     Eingaben angewandt und dann durch die nächste ersetzt. Die Schichten sind die Module aus transformers
     (Qwen3_5MoeDecoderLayer); Hooks sitzen also an den echten Modulen.
 
-    Gewichte: FP8 mal Blockskala, gerundet auf `cfg['dtype']` (bf16). Gerechnet wird auf der GPU in diesem Typ,
-    auf der CPU in float32. Eingaben sind Listen von Tensoren [B, T, H] ohne Auffüllung (gleiche Länge je Tensor).
+    Gewichte: FP8 mal Blockskala, gerundet auf `cfg['dtype']` (bf16). Gerechnet wird in float32, auf der GPU wie auf
+    der CPU: So hängen die Ergebnisse nicht vom Gerät ab, und Eingriffe lassen sich gegen den Lauf ohne Eingriff prüfen,
+    ohne dass bf16-Rundung die Unterschiede überdeckt. Eingaben sind Listen von Tensoren [B, T, H] ohne Auffüllung
+    (gleiche Länge je Tensor).
     """
 
     def __init__(self, ckpt, cfg, device=None, log=print):
@@ -242,7 +244,9 @@ class Runner:
         self.M, self.ckpt, self.cfg, self.log = M, ckpt, cfg, log
         self.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
         self.weight_dtype = getattr(torch, cfg["dtype"])
-        self.dtype = self.weight_dtype if self.device.type == "cuda" else torch.float32
+        self.dtype = torch.float32
+        if self.device.type == "cuda":              # volles float32 auch in der Faltung des DeltaNet (kein TF32)
+            torch.backends.cuda.matmul.allow_tf32 = torch.backends.cudnn.allow_tf32 = False
         for f in ("config.json", "tokenizer.json", "tokenizer_config.json", "vocab.json", "merges.txt", "chat_template.jinja"):
             ckpt.local(f)
         self.tok = AutoTokenizer.from_pretrained(ckpt.dir)
@@ -360,15 +364,15 @@ class Runner:
         return hs
 
     def logits(self, h):
-        """Endnorm und Ausgabematrix für Zeilen h [N, H] -> Logits [N, V] (float32)."""
+        """Endnorm und Ausgabematrix für Zeilen h [N, H] -> Logits [N, V] (float32, auf der CPU)."""
         if not hasattr(self, "_head"):
             self._norm_w = self.ckpt.raw(PREFIX + "norm.weight").to(self.device, torch.float32)
             self._head = self.ckpt.raw("lm_head.weight").to(self.device, self.dtype)
             self._embed = None
         with torch.inference_mode():
-            x = h.float()
+            x = h.to(self.device, torch.float32)
             x = x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + self.tc.rms_norm_eps) * (1.0 + self._norm_w)
-            out = (x.to(self.dtype) @ self._head.T).float()
+            out = (x.to(self.dtype) @ self._head.T).float().cpu()
         if not torch.isfinite(out).all():
             raise FloatingPointError("NaN oder Inf in den Logits")
         return out

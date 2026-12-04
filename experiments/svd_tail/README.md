@@ -51,7 +51,8 @@ ab. Wer `config.yaml` ändert, beginnt also wieder bei Phase 0. Phase 3 prüft z
 Eingriff Token für Token dieselben Ausgaben liefert wie in Phase 2.
 
 Bedarf: 35 GB Platte für den Checkpoint (eine Datei je Schicht, wird bei Bedarf geladen), 15 GB RAM.
-Eine GPU ist nicht nötig. Ist eine da, rechnen die Phasen 2 und 3 dort in bf16.
+Eine GPU ist nicht nötig. Ist eine da, rechnen die Phasen 2 und 3 dort – ebenfalls in float32, damit die Ergebnisse
+nicht vom Gerät abhängen. Für Colab gibt es `notebooks/svd_tail_gpu.ipynb`.
 
 | Phase | Dauer auf 4 CPU-Kernen | Netz |
 |---|---|---|
@@ -103,7 +104,7 @@ Phase 3 wertet alle Eingriffe getrennt für Englisch und Fongbe aus.
 ## Abweichungen vom Dossier
 
 - **Kein ganzes Modell im Speicher, CPU statt GPU.** Die Rechnung lief auf 4 CPU-Kernen mit 15 GB RAM,
-  schichtweise wie oben beschrieben. Gerechnet wird dort in float32 mit auf bf16 gerundeten Gewichten;
+  schichtweise wie oben beschrieben. Gerechnet wird in float32 mit auf bf16 gerundeten Gewichten;
   `attn_implementation` ist `sdpa`. Die „VRAM-Auslastung" ist deshalb eine RAM-Angabe.
 - **Teacher forcing statt freier Erzeugung** (siehe oben). Für die Exact-Match-Accuracy ist das gleichwertig.
 - **Prompts nachgebaut.** Die Prompts der Vorstudien (`B2_b64_decode_neg`, `C1_coupled_bug_neg`, das
