@@ -1,7 +1,8 @@
 # Ergebnisse: SVD-Tail-Experiment an Qwen3.6-35B-A3B
 
-Stand: 4. Dezember 2026. Die Phasen 0 bis 2 sind gelaufen und unten ausgewertet. **Phase 3 (kausale Eingriffe,
-H2 und H3) läuft noch**; ihre Abschnitte sind als offen markiert und werden nachgetragen.
+Stand: 4. Dezember 2026. Alle vier Phasen sind ausgewertet. Die Phasen 0 bis 2 liefen auf der CPU, die Phasen 2
+und 3 zusätzlich auf einer GPU (Colab, T4). **Die Zahlen zu Phase 3 stammen bisher aus dem GPU-Lauf; der CPU-Lauf
+von Phase 3 rechnet noch** und wird nachgetragen.
 
 Alle Zahlen stammen aus den JSON-Dateien in `results/`; die Datei steht jeweils dabei. Wie gerechnet wurde und wo
 die Umsetzung vom Dossier abweicht, steht in `README.md`.
@@ -11,11 +12,15 @@ die Umsetzung vom Dossier abweicht, steht in `README.md`.
 | | Hypothese | Befund |
 |---|---|---|
 | H1 | Der Tail des Spektrums von L33/E228 weicht von den anderen Experten der Schicht ab (\|z\| > 2,5). | **Nicht gestützt.** Größter \|z\| der neun Tail-Kennzahlen: 0,29. Auch keiner der vier Neg-KL-Experten kommt über 1,37. Im unquantisierten Original dasselbe. |
-| H2 | Ohne Tail bleiben über 90 % der Norm, aber Braille und Base64-Dekodieren brechen ein, Kopieren nicht. | **Offen (Phase 3).** Fest steht schon: Über 90 % der Norm bleiben nur beim Kappen auf Rang 384. Schon bei Rang 256 sind es 87 bis 88 %. |
-| H3 | Lokale Quantisierung an L33/E228 kippt die Character-Lookup-Zentroide. | **Offen (Phase 3).** Fest steht schon: Am Ausgang von E228 bilden die Buchstaben keine Cluster, die kippen könnten (`S_lookup` −0,39 statt 0,72 in der Vorstudie). |
-| H4 | L33/E228 und der Neg-KL-Subcircuit teilen einen Unterraum. | **In Gewichten und Aktivierungen kein Hinweis.** Hauptwinkel und Router-Kosinus liegen in der Streuung der übrigen Experten; gemeinsam geroutet werden sie auf höchstens 2,8 % der Token, so oft wie bei Unabhängigkeit zu erwarten. Der kausale Teil ist offen (Phase 3). |
+| H2 | Ohne Tail bleiben über 90 % der Norm, aber Braille und Base64-Dekodieren brechen ein, Kopieren nicht. | **Nicht gestützt.** Bei Rang 384, dem einzigen mit über 90 % der Norm, bricht nichts ein (Braille 87 % statt 83 %). Selbst bei Rang 32 fällt Braille nur auf 67 %; Base64-Dekodieren bleibt bei jedem Rang bei 83 %, Kopieren bei 100 %. Dieselbe Energie aus den führenden Singulärwerten zu nehmen, verschiebt die Ausgabe drei- bis viermal so stark. |
+| H3 | Lokale Quantisierung an L33/E228 kippt die Character-Lookup-Zentroide. | **Nicht gestützt.** Höchstens 7,6 % der Vektoren wechseln den nächsten Zentroid (INT4), bei FP8 E4M3 0,9 %; die Schwelle war 50 %. Im Verhalten ändern sich je Gruppe höchstens zwei Aufgaben von 30, in beide Richtungen. Die Buchstaben bilden am Ausgang von E228 ohnehin keine Cluster (`S_lookup` −0,39 statt 0,72 in der Vorstudie). |
+| H4 | L33/E228 und der Neg-KL-Subcircuit teilen einen Unterraum. | **Nicht gestützt, auf keiner der drei Ebenen.** Gewichte: Hauptwinkel und Router-Kosinus liegen in der Streuung der übrigen Experten. Aktivierungen: Gemeinsam geroutet werden sie auf höchstens 2,8 % der Token, so oft wie bei Unabhängigkeit. Eingriffe: Ohne L33/E228 ändern sich von den Neg-KL-Prompts nur die mit Base64-Inhalt; ohne L30/E142 oder L30/E81 ändert sich an Braille, Hex und Base64 nichts. |
 
-Zur Fongbe-Spur bisher: Das Modell kann Fon-Wörter in Braille setzen (97 % richtig) und Base64 mit Fon-Text
+Was L33/E228 tatsächlich trägt, zeigt das Ausschalten des Experten: Braille fällt von 83 auf 53 %, in Fon von 97
+auf 80 %, Fon-Hex von 27 auf 10 %. Englisches Hex, Base64-Dekodieren und Kopieren bleiben unverändert, obwohl der
+Experte auch dort an mindestens 94 % der Antwortstellen gewählt wird.
+
+Zur Fongbe-Spur: Das Modell kann Fon-Wörter in Braille setzen (97 % richtig) und Base64 mit Fon-Text
 kopieren (97 %), aber kaum in Hex umsetzen (27 %) und gar nicht aus Base64 dekodieren (0 %). L33/E228 wird bei
 diesen Aufgaben genauso sicher geroutet wie im Englischen. In Fon-Fließtext ist der Experte auf 3,8 % der Token
 aktiv, in englischem Fließtext auf keinem einzigen.
@@ -27,11 +32,20 @@ aktiv, in englischem Fließtext auf keinem einzigen.
 | 0 Architektur | `phase0_20261204T140713Z.json` | 10 s | 4 CPU-Kerne |
 | 1 Gewichte | `phase1_20261204T142135Z.json` | 15 min | 4 CPU-Kerne |
 | 2 Aktivierungen | `phase2_20261204T152450Z.json` | 16 min | 4 CPU-Kerne |
+| 2 Aktivierungen | `gpu_t4/phase2_20261204T154815Z.json` | 9 min | Colab, T4 |
+| 3 Eingriffe | `gpu_t4/phase3_20261204T161925Z.json` | 31 min | Colab, T4 |
 | 3 Eingriffe | läuft | | 4 CPU-Kerne |
 
-Phase 2 lief zweimal, weil die erste Fassung der Auswertung gleiche Zeilen mehrfach in die Spektren des
+Phase 2 lief auf der CPU zweimal, weil die erste Fassung der Auswertung gleiche Zeilen mehrfach in die Spektren des
 DeltaNet-Ausgangs zählte (die Aufgaben-Prompts beginnen alle mit demselben Chat-Vorspann). Verhalten und Routing
 sind in beiden Läufen identisch (gleicher Hash über die Modellausgaben); im Repository liegt der zweite Lauf.
+
+Phase 3 brauchte auf der CPU drei Anläufe. Der erste überschritt das Speicherlimit des Containers (13,4 GB) und
+wurde beendet; seitdem rechnet das Skript mit halb so großen Stapeln. Der zweite rechnete alle Eingriffe und
+scheiterte dann an der eigenen Prüfung: Ein wirkungsloser Eingriff (Ausgang mal 1) wich bei einem Text um
+4,2 · 10⁻⁵ KL von der Baseline ab, weil sich mehrere Eingriffe einen Stapel teilten. Der dritte rechnet jeden
+Eingriff in den Stapeln der Baseline und läuft noch. Der GPU-Lauf stammt aus der Fassung mit geteilten Stapeln;
+dort blieb die Abweichung des wirkungslosen Eingriffs bei 1,6 · 10⁻⁷.
 
 ## Phase 0: Architektur und Gewichtsformat
 
@@ -235,10 +249,210 @@ nicht in seinen Zentroid eingeht. Zufall wäre 4 %.
 
 ## Phase 3: Kausale Eingriffe (H2, H3, Kontrolle an Schicht 30)
 
-Läuft. Der Lauf rechnet rund 50 Eingriffe an L33/E228 über 270 Texte (15.563 Token): Tail-Ablation bei sechs
-Rängen, je Matrix einzeln, Dämpfung der führenden Singulärwerte, zwei Kontrollen mit anderen Experten, das
-Routing-Gewicht von 0 bis 2, Störungen orthogonal und parallel zum führenden Unterraum und lokale Quantisierung
-(FP8 E4M3 und E5M2, INT8, INT4) an Gewichten und am Ausgang.
+49 Eingriffe an L33/E228 und 6 an Schicht 30, jeder über 270 Texte (15.563 Token): die 240 Aufgaben aus Phase 2
+und die 30 Neg-KL-Prompts. Verglichen wird mit dem Lauf ohne Eingriff: der Anteil ganz richtiger Antworten
+(30 Aufgaben je Gruppe) und die KL-Divergenz der Ausgabeverteilung an den Antwortstellen. In Klammern steht, wie
+viele Aufgaben durch den Eingriff verloren gehen und wie viele dazukommen.
+
+Die Zahlen stammen aus dem GPU-Lauf (`gpu_t4/phase3_20261204T161925Z.json`). Ohne Eingriff liefert das Modell dort
+Token für Token dieselben Ausgaben wie in Phase 2.
+
+### Was L33/E228 trägt: der Experte ausgeschaltet
+
+| Aufgabe | ohne Eingriff | E228 aus | verloren / gewonnen | KL |
+|---|---|---|---|---|
+| Braille | 83 % | 53 % | 11 / 2 | 0,100 |
+| Hex | 100 % | 100 % | 0 / 0 | 0,0012 |
+| Base64 dekodieren | 83 % | 83 % | 0 / 0 | 0,0012 |
+| Base64 kopieren | 100 % | 100 % | 0 / 0 | 0,0006 |
+| Fongbe: Braille | 97 % | 80 % | 5 / 0 | 0,078 |
+| Fongbe: Hex | 27 % | 10 % | 5 / 0 | 0,268 |
+| Fongbe: Base64 dekodieren | 0 % | 0 % | 0 / 0 | 0,063 |
+| Fongbe: Base64 kopieren | 97 % | 97 % | 0 / 0 | 0,0006 |
+
+- Der Experte wird bei allen acht Aufgaben an 94 bis 100 % der Antwortstellen gewählt (mittleres Routing-Gewicht
+  0,14 bis 0,27). Gebraucht wird er nur für Braille und für Fon-Hex.
+- Englisches Hex, Base64-Dekodieren und Kopieren kommen ohne ihn aus: Keine einzige Aufgabe kippt, die
+  Ausgabeverteilung verschiebt sich kaum (KL um 0,001).
+- Am deutlichsten ist der Einbruch bei englischem Braille (Vorzeichentest p = 0,022). Bei Fon-Braille und Fon-Hex
+  gehen je 5 Aufgaben verloren und keine kommt dazu (p = 0,06).
+
+Skaliert man den Ausgang des Experten, statt ihn auszuschalten, reagiert das Modell träge:
+
+| Faktor α | Braille | Fongbe: Braille | Fongbe: Hex | KL bei Braille |
+|---|---|---|---|---|
+| 0 | 53 % | 80 % | 10 % | 0,100 |
+| 0,25 | 87 % | 93 % | 17 % | 0,023 |
+| 0,5 | 80 % | 97 % | 23 % | 0,0085 |
+| 0,75 | 87 % | 97 % | 23 % | 0,0029 |
+| 1 (ohne Eingriff) | 83 % | 97 % | 27 % | 0 |
+| 1,5 | 90 % | 97 % | 30 % | 0,0073 |
+| 2 | 87 % | 97 % | 20 % | 0,022 |
+
+Schon ein Viertel des Ausgangs reicht für Braille (87 %); Fon-Hex erholt sich langsamer. Erst das vollständige
+Ausschalten kostet deutlich.
+
+### H2: Tail-Ablation
+
+Behalten werden die r größten Singulärwerte aller drei Matrizen von L33/E228, der Rest wird entfernt. „Norm" ist
+der kleinste Wert der drei Matrizen.
+
+| behaltener Rang | Norm | Braille | Fongbe: Braille | Fongbe: Hex | KL bei Braille |
+|---|---|---|---|---|---|
+| 512 (alles) | 100 % | 83 % | 97 % | 27 % | 0 |
+| 384 | 95,6 % | 87 % (−1/+2) | 97 % | 30 % (−0/+1) | 0,0028 |
+| 256 | 86,7 % | 77 % (−3/+1) | 97 % | 27 % (−1/+1) | 0,0068 |
+| 128 | 69,8 % | 70 % (−5/+1) | 90 % (−2/+0) | 13 % (−5/+1) | 0,026 |
+| 64 | 54,1 % | 73 % (−6/+3) | 93 % (−1/+0) | 17 % (−5/+2) | 0,045 |
+| 32 | 41,2 % | 67 % (−7/+2) | 93 % (−1/+0) | 17 % (−5/+2) | 0,066 |
+
+Hex (100 %), Base64-Dekodieren (83 %) und Kopieren (100 %) bleiben bei jedem Rang unverändert, ebenso
+Fon-Dekodieren (0 %) und Fon-Kopieren (97 %): Dort geht keine Aufgabe verloren und keine kommt dazu.
+
+Gemessen an den drei Bedingungen von H2:
+
+1. **Über 90 % der Norm** bleiben nur bei Rang 384. Dort bricht nichts ein; Braille liegt mit 87 % sogar eine
+   Aufgabe über der Baseline.
+2. **Ein scharfer Einbruch** (mindestens die Hälfte der richtigen Antworten) bei Recoding und Dekodieren tritt bei
+   keinem Rang auf. Die Ankergruppe aus Braille und Hex verliert höchstens 9 % ihrer richtigen Antworten (Rang 32),
+   Base64-Dekodieren bei jedem Rang 0 %.
+3. **Kopieren bleibt robust**, aber Dekodieren ebenso. Einen Unterschied zwischen beiden gibt es nicht.
+
+H2 ist damit bei keinem Rang gestützt, auch nicht in Fon (größter Einbruch der Ankergruppe 16 % bei Rang 128;
+Fon-Dekodieren liegt schon ohne Eingriff bei 0 %). Was bleibt, ist ein allmählicher Verlust bei Braille und
+Fon-Hex, je mehr Energie fehlt. Kein Vorzeichentest erreicht p < 0,05; der kleinste Wert ist 0,07 (Fon-Ankergruppe
+bei Rang 128, 7 Aufgaben verloren, 1 gewonnen).
+
+**Tail gegen Spitze.** Als Gegenprobe wird dieselbe Energie nicht aus dem Tail genommen, sondern aus den führenden
+Singulärwerten (gemeinsamer Dämpfungsfaktor, bis gleich viel Energie fehlt):
+
+| Energie fehlt wie bei Rang | Tail entfernt: Braille / KL | Spitze gedämpft: Braille / KL |
+|---|---|---|
+| 384 | 87 % / 0,0028 | 87 % / 0,012 |
+| 256 | 77 % / 0,0068 | 90 % / 0,024 |
+| 128 | 70 % / 0,026 | 70 % / 0,077 |
+| 64 | 73 % / 0,045 | 67 % / 0,084 |
+| 32 | 67 % / 0,066 | 63 % / 0,084 |
+
+- Die Ausgabeverteilung verschiebt sich bei gedämpfter Spitze drei- bis viermal so stark wie ohne Tail (Rang 384
+  bis 128). Je Einheit Energie wiegt die Spitze also schwerer als der Tail.
+- Die Trefferquoten liegen höchstens vier Aufgaben auseinander und nicht in einer festen Richtung.
+- Bei Fon-Hex dasselbe Bild: KL 0,020 ohne Tail gegen 0,075 mit gedämpfter Spitze (Rang 384), 0,146 gegen 0,215
+  (Rang 128).
+
+**Je Matrix.** Entfernt man den Tail bei Rang 128 nur in einer der drei Matrizen, bleibt Braille bei 77 % (gate),
+80 % (up) und 77 % (down), gegenüber 70 % bei allen dreien. Keine einzelne Matrix trägt den Effekt.
+
+**Andere Experten derselben Schicht.**
+
+- Acht zufällig gewählte Experten ohne Tail: Keine Aufgabe ändert sich, die KL bleibt an den Aufgaben bei rund
+  10⁻⁴ oder darunter. Diese Experten werden in den Aufgabentexten aber auch kaum gewählt (zusammen auf 2 bis 6 %
+  der Token, Phase 2).
+- L33/E144, der an den Antwortstellen am häufigsten mitgewählte andere Experte (92 % der Stellen), ohne Tail bei
+  Rang 128: KL bei Braille 0,007 gegenüber 0,026 bei E228; Braille bleibt bei 87 %. Der Tail von E228 wiegt also
+  schwerer als der eines ebenso häufig gewählten Nachbarn.
+
+### Störung des Ausgangs
+
+Auf den Ausgang von E228 wird eine Störung von 0,1 %, 1 % oder 10 % seiner Norm addiert, entweder orthogonal zu
+den 16 führenden Ausgangsrichtungen oder innerhalb dieses Unterraums.
+
+| Störung (10 % der Norm) | KL bei Braille | KL bei Fongbe: Hex |
+|---|---|---|
+| orthogonal, zwei Zufallsrichtungen | 0,0005 und 0,0010 | 0,0041 und 0,0038 |
+| im führenden Unterraum | 0,0009 | 0,0052 |
+
+Höchstens eine Aufgabe je Gruppe ändert sich. Bei 1 % der Norm liegt die KL bei höchstens 0,0007. Der Experte
+reagiert auf Störungen in beiden Richtungen ähnlich schwach.
+
+### H3: Lokale Quantisierung
+
+Quantisiert wird nur L33/E228: seine Gewichte oder sein Ausgang. Für jede der 330 Braille-Zellen (englische und
+Fon-Wörter, 25 Buchstaben) wird der Ausgang von E228 an zwei Stellen betrachtet: am Token vor dem Punktmuster-Byte
+(dort sagt das Modell das Punktmuster vorher) und am Punktmuster-Byte selbst. „Wechsel" ist der Anteil der
+Vektoren, deren nächster Buchstaben-Zentroid unter dem Eingriff ein anderer ist; H3 verlangt mehr als 50 %.
+
+| Eingriff | Fehler der Gewichte | Wechsel (Vorhersage / Punktmuster) | kleinster Kosinus der Zentroide | KL bei Braille | Braille |
+|---|---|---|---|---|---|
+| Gewichte FP8 E4M3, eine Skala je Matrix | 2,6 % | 0,9 % / 0,9 % | 0,9994 | 0,0002 | 87 % (−0/+1) |
+| Gewichte FP8 E5M2 | 5,3 % | 4,2 % / 2,1 % | 0,9969 | 0,0008 | 87 % (−0/+1) |
+| Gewichte INT8 je Kanal | 0,9 % | 0,9 % / 0,3 % | 0,9999 | 0,0001 | 83 % |
+| Gewichte INT4 je Kanal | 16 % | 7,6 % / 5,8 % | 0,9754 | 0,0012 | 83 % (−1/+1) |
+| Gewichte FP8 E4M3 im Blockschema des Checkpoints | 0,2 % | 0,0 % / 0,0 % | 1,0000 | 0,00002 | 83 % |
+| unquantisiertes Original (bf16) statt FP8 | 2,7 % | 1,2 % / 0,3 % | 0,9993 | 0,0001 | 87 % (−0/+1) |
+| Ausgang FP8 E4M3 | – | 0,0 % / 0,0 % | 0,9997 | 0,0001 | 83 % |
+| Ausgang FP8 E5M2 | – | 0,6 % / 1,2 % | 0,9989 | 0,0002 | 83 % |
+| Ausgang INT8 | – | 0,0 % / 0,0 % | 1,0000 | 0,00002 | 83 % |
+| Ausgang INT4 | – | 2,4 % / 2,1 % | 0,9884 | 0,0012 | 83 % (−1/+1) |
+
+- **H3 ist nicht gestützt.** Selbst INT4 mit 16 % Gewichtsfehler lässt nur 7,6 % der Vektoren den Zentroid wechseln.
+  Die Zentroide drehen sich um höchstens 13 Grad (Kosinus 0,975).
+- Im Verhalten ändern sich je Gruppe höchstens zwei Aufgaben von 30, und zwar in beide Richtungen; bei englischem
+  Hex, Dekodieren und Kopieren keine.
+- Die Kennzahl selbst kann kippen: Unter der Tail-Ablation wechseln bei Rang 64 56 % und bei Rang 32 75 % der
+  Vektoren den Zentroid. An mangelnder Empfindlichkeit liegt es also nicht.
+- Das unquantisierte Original von E228 an Stelle der FP8-Gewichte verändert fast nichts (KL 0,0001). Die
+  FP8-Quantisierung des Checkpoints hat diesen Experten nicht messbar beschädigt.
+- Wie in Phase 2 gilt: Cluster nach Buchstaben, die kippen könnten, gibt es am Ausgang von E228 kaum (`S_lookup`
+  −0,27 an der Vorhersagestelle, Trefferquote des nächsten Zentroids 18 % bei 4 % Zufall).
+
+**Wo die Buchstaben-Information sitzt.** Die Trefferquote des nächsten Zentroids unter den Eingriffen aus H2:
+
+| Eingriff | am Punktmuster-Byte | an der Vorhersagestelle |
+|---|---|---|
+| ohne Eingriff | 38 % | 18 % |
+| Tail entfernt, Rang 128 / Rang 32 | 25 % / 14 % | 15 % / 7 % |
+| Spitze gedämpft, Energie wie Rang 128 / Rang 32 | 55 % / 68 % | 15 % / 16 % |
+
+Das Wenige, was der Ausgang von E228 über den Buchstaben verrät, steckt im Tail: Ohne Tail sinkt die Trefferquote,
+mit gedämpfter Spitze steigt sie am Punktmuster-Byte von 38 auf 68 %. Die Spitze trägt offenbar einen Anteil, der
+für alle Buchstaben gleich ist. Für das Verhalten folgt daraus wenig: Am Punktmuster-Byte steht der Buchstabe
+schon im Token, und Braille leidet unter beiden Eingriffen ähnlich.
+
+### Kontrolle an Schicht 30 und der kausale Teil von H4
+
+Mittlere KL zur Baseline, wenn ein Experte ausgeschaltet wird. Bei den Aufgaben ist es die KL an den
+Antwortstellen, bei den Neg-KL-Prompts die am letzten Token.
+
+| ausgeschaltet | Braille, Hex, Base64 (acht Gruppen) | Neg-KL A: Aussagen | Neg-KL B: Base64-Auslöser | Neg-KL C: Code mit Vorzeichenfehler |
+|---|---|---|---|---|
+| L33/E228 | 0,0006 bis 0,27 | unter 10⁻⁶ | 0,020 (höchstens 0,104) | unter 10⁻⁶ |
+| L30/E142 | 0 | 0,0001 | 0,0001 | 0,0029 (höchstens 0,0070) |
+| L30/E81 | höchstens 0,00001 | 0,00005 | unter 10⁻⁵ | 0,0020 (höchstens 0,0076) |
+
+- **Keine Kreuzwirkung.** L33/E228 wirkt auf die Recoding-Aufgaben und auf die Neg-KL-Prompts mit Base64-Inhalt, wo
+  er auf 32 % der Token gewählt wird. Die beiden Experten aus Schicht 30 wirken schwach auf die Code-Prompts und gar
+  nicht auf die Recoding-Aufgaben. Auch kausal zeigt sich also kein gemeinsamer Kanal (H4).
+- **Die Kontrolle ist schwach.** L30/E142 wird in den acht Aufgabengruppen an keinem einzigen Token gewählt,
+  L30/E81 an einem von 14.214 (Phase 2). Dass ihr Ausschalten dort nichts ändert, folgt schon daraus.
+- **Das Paar `B2_b64_decode`** (richtige und verkehrte Fassung): Die KL am letzten Token liegt bei höchstens
+  5 · 10⁻⁷, zu klein, um sie von null zu unterscheiden. Die Erwartung des Dossiers, dass ein Eingriff an L30/E81
+  oder L30/E142 dieses Paar verschiebt, bestätigt sich am nachgebauten Prompt nicht.
+- Die Tail-Ablation an den beiden Experten (Rang 256 und 128) wirkt auf die Code-Prompts schwächer als das
+  Ausschalten (KL 0,0008 bis 0,0020).
+
+### CPU gegen GPU
+
+Verglichen ist bisher Phase 2 (`phase2_20261204T152450Z.json` gegen `gpu_t4/phase2_20261204T154815Z.json`); beide
+rechnen in float32 mit denselben, auf bf16 gerundeten Gewichten.
+
+- **Gleiche Ausgaben.** Alle 240 Aufgaben ergeben auf beiden Geräten Token für Token dieselben wahrscheinlichsten
+  Token. Trefferquoten und Zeichenfehlerraten sind identisch, ebenso die Routing-Häufigkeiten der fünf
+  Ziel-Experten.
+- **Zehn abweichende Routing-Entscheidungen.** In den vier beobachteten Schichten wählen CPU und GPU an 10 von
+  89.320 Stellen (22.330 Token mal 4 Schichten) einen anderen achten Experten.
+- **Stetige Kennzahlen.** Von 27.555 verglichenen Zahlen sind 23.480 identisch. Die übrigen weichen im Median um
+  1,3 · 10⁻⁶ relativ ab, 95 % um weniger als 10⁻⁴.
+
+Die Wahl der acht Experten ist eine harte Schwelle: Liegen der achte und der neunte Experte fast gleichauf, genügt
+ein Rundungsunterschied, damit ein anderer zum Zug kommt. Vermutlich erklärt das auch, warum ein wirkungsloser
+Eingriff in geteilten Stapeln nicht exakt wirkungslos blieb; geprüft ist das nicht. Die Abweichung betrug dort
+bei einem Text 4,2 · 10⁻⁵ KL (CPU) und 1,6 · 10⁻⁷ (GPU). KL-Werte dieser Größe sind im GPU-Lauf also keine Wirkung
+des Eingriffs.
+
+Abbildungen zu Phase 3 liegen in `results/gpu_t4/`: `phase3_20261204T161925Z_tail_ablation_english.png` und
+`…_tail_ablation_fongbe.png` (Tail gegen Spitze), `…_alpha_sweep_english.png` und `…_alpha_sweep_fongbe.png`,
+`…_quantization_perturbation.png`.
 
 ## Die Fongbe-Spur im Überblick
 
@@ -256,13 +470,31 @@ Routing-Gewicht von 0 bis 2, Störungen orthogonal und parallel zum führenden U
   vier an den Antwortstellen dabei.
 - **Sub-Token-Proben.** Der Tausch ɖ gegen d kippt das Routing von L33/E228 sechsmal so oft wie der Tausch einer
   Hex-Ziffer (10,3 % gegen 1,7 %).
+- **Eingriffe.** Ohne L33/E228 fällt Fon-Braille von 97 auf 80 % und Fon-Hex von 27 auf 10 %; Fon-Kopieren bleibt
+  bei 97 %. Bei Fon-Hex verschiebt sich die Ausgabeverteilung stärker als bei jeder englischen Aufgabe (KL 0,27
+  gegen 0,10 bei englischem Braille). Englisches Hex kommt ohne den Experten aus, Fon-Hex nicht: Die Fon-Wörter
+  für Hex enthalten ɖ, ɛ oder ɔ, also Zeichen aus zwei Bytes.
+- **H2 und H3 in Fon.** Die Tail-Ablation wirkt wie im Englischen allmählich (Fon-Hex 27 → 13 % bei Rang 128) und
+  erfüllt die Bedingungen von H2 bei keinem Rang. Unter lokaler Quantisierung ändern sich höchstens zwei
+  Fon-Aufgaben je Gruppe.
 
 ## Grenzen
 
 - **Nachgebaute Prompts.** Die Prompts der Vorstudien und ihre Definitionen von `S_lookup` und `S_add` liegen nicht
   im Repository. Die Neg-KL-Suite übernimmt nur die Namen; dass L30/E142 und L30/E81 darauf kaum geroutet werden,
   spricht dafür, dass sie die ursprünglichen Auslöser nicht trifft.
-- **Kleine Stichproben.** 30 Aufgaben je Gruppe: Ein Unterschied von einer Aufgabe sind 3,3 Prozentpunkte.
+- **Kleine Stichproben.** 30 Aufgaben je Gruppe: Ein Unterschied von einer Aufgabe sind 3,3 Prozentpunkte. In Phase 3
+  kippen einzelne Aufgaben unter fast jedem Eingriff in beide Richtungen. Von allen Eingriffen erreicht nur das
+  Ausschalten von L33/E228 bei englischem Braille p < 0,05 im Vorzeichentest, und das ohne Korrektur für die
+  vielen Vergleiche. Unterschiede von ein bis drei Aufgaben sind nicht belastbar.
+- **Schwache Kontrollen in Phase 3.** Die acht Zufalls-Experten und die beiden Experten aus Schicht 30 werden in
+  den Aufgabentexten kaum oder gar nicht gewählt; dass Eingriffe an ihnen dort nichts ändern, sagt wenig. Die
+  aussagekräftigere Kontrolle ist L33/E144, der fast so oft gewählt wird wie E228.
+- **Dämpfung der Spitze.** Um so viel Energie zu entfernen wie der Tail unter Rang 128 enthält, müssen 128 bis 256
+  führende Singulärwerte gedämpft werden, bei Rang 32 sind es 256 bis 512. Bei kleinen Rängen trifft die Gegenprobe
+  also nicht mehr nur die Spitze.
+- **Geteilte Stapel im GPU-Lauf.** Im GPU-Lauf von Phase 3 teilen sich mehrere Eingriffe einen Stapel. Sehr kleine
+  KL-Werte können dort Rundungsunterschiede enthalten (siehe „CPU gegen GPU").
 - **Viele Vergleiche.** Phase 1 prüft 45 Tail-Kennzahlen und 32 Unterraum-Vergleiche; einzelne Werte um |z| = 2
   sind dabei zu erwarten.
 - **Vorgegebene Soll-Ausgabe.** Gemessen wird mit vorgegebener Soll-Ausgabe statt freier Erzeugung. Für „ganz

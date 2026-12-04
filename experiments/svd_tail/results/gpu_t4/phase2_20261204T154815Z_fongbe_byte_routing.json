@@ -1,0 +1,383 @@
+{
+ "precondition": "phase2_20261204T154815Z.json",
+ "config_hash": "ebe89368c949f18b53ff416ea3e6fd14c6df84aa0adab761252572d7484695f7",
+ "expert": "L33_E228",
+ "token_kinds": {
+  "ascii": "nur ASCII-Bytes",
+  "lead": "endet mit einem UTF-8-Führungsbyte ohne sein Folgebyte",
+  "other_non_ascii": "enthält Nicht-ASCII-Bytes und ist vollständig oder ein Folgebyte"
+ },
+ "groups": {
+  "natural_text/prose": {
+   "tokens": 701,
+   "routed_share": 0.0,
+   "by_token_kind": {
+    "ascii": {
+     "tokens": 699,
+     "share_of_tokens": 0.9971469329529244,
+     "routed": 0,
+     "routed_share": 0.0
+    },
+    "other_non_ascii": {
+     "tokens": 2,
+     "share_of_tokens": 0.0028530670470756064,
+     "routed": 0,
+     "routed_share": 0.0
+    }
+   },
+   "most_routed_tokens": []
+  },
+  "natural_text/code": {
+   "tokens": 656,
+   "routed_share": 0.01524390243902439,
+   "by_token_kind": {
+    "ascii": {
+     "tokens": 656,
+     "share_of_tokens": 1.0,
+     "routed": 10,
+     "routed_share": 0.01524390243902439
+    }
+   },
+   "most_routed_tokens": [
+    {
+     "token": "Ġ",
+     "bytes": "20",
+     "routed": 3,
+     "occurrences": 17
+    },
+    {
+     "token": "\",",
+     "bytes": "222c",
+     "routed": 2,
+     "occurrences": 2
+    },
+    {
+     "token": "Ġ==",
+     "bytes": "203d3d",
+     "routed": 1,
+     "occurrences": 3
+    },
+    {
+     "token": "Ġ\"",
+     "bytes": "2022",
+     "routed": 1,
+     "occurrences": 2
+    },
+    {
+     "token": "Ġ(",
+     "bytes": "2028",
+     "routed": 1,
+     "occurrences": 2
+    },
+    {
+     "token": ",",
+     "bytes": "2c",
+     "routed": 1,
+     "occurrences": 25
+    },
+    {
+     "token": "Ġ[",
+     "bytes": "205b",
+     "routed": 1,
+     "occurrences": 5
+    }
+   ]
+  },
+  "fongbe_natural_text/prose": {
+   "tokens": 2711,
+   "routed_share": 0.0383622279601623,
+   "by_token_kind": {
+    "ascii": {
+     "tokens": 1476,
+     "share_of_tokens": 0.5444485429730727,
+     "routed": 44,
+     "routed_share": 0.02981029810298103
+    },
+    "lead": {
+     "tokens": 587,
+     "share_of_tokens": 0.216525267428993,
+     "routed": 45,
+     "routed_share": 0.07666098807495741
+    },
+    "other_non_ascii": {
+     "tokens": 648,
+     "share_of_tokens": 0.23902618959793434,
+     "routed": 15,
+     "routed_share": 0.023148148148148147
+    }
+   },
+   "most_routed_tokens": [
+    {
+     "token": "É",
+     "bytes": "c9",
+     "routed": 45,
+     "occurrences": 565
+    },
+    {
+     "token": "ĸ",
+     "bytes": "96",
+     "routed": 12,
+     "occurrences": 157
+    },
+    {
+     "token": "Ġ",
+     "bytes": "20",
+     "routed": 12,
+     "occurrences": 161
+    },
+    {
+     "token": "Ġgb",
+     "bytes": "206762",
+     "routed": 6,
+     "occurrences": 19
+    },
+    {
+     "token": "Ġw",
+     "bytes": "2077",
+     "routed": 3,
+     "occurrences": 26
+    },
+    {
+     "token": "Ġkp",
+     "bytes": "206b70",
+     "routed": 3,
+     "occurrences": 8
+    },
+    {
+     "token": ",",
+     "bytes": "2c",
+     "routed": 2,
+     "occurrences": 30
+    },
+    {
+     "token": "Ġm",
+     "bytes": "206d",
+     "routed": 2,
+     "occurrences": 52
+    }
+   ]
+  },
+  "fongbe_subtoken_probes/d_tail": {
+   "tokens": 574,
+   "routed_share": 0.1289198606271777,
+   "by_token_kind": {
+    "ascii": {
+     "tokens": 344,
+     "share_of_tokens": 0.5993031358885017,
+     "routed": 34,
+     "routed_share": 0.09883720930232558
+    },
+    "lead": {
+     "tokens": 110,
+     "share_of_tokens": 0.1916376306620209,
+     "routed": 22,
+     "routed_share": 0.2
+    },
+    "other_non_ascii": {
+     "tokens": 120,
+     "share_of_tokens": 0.20905923344947736,
+     "routed": 18,
+     "routed_share": 0.15
+    }
+   },
+   "most_routed_tokens": [
+    {
+     "token": "É",
+     "bytes": "c9",
+     "routed": 22,
+     "occurrences": 110
+    },
+    {
+     "token": "ĸ",
+     "bytes": "96",
+     "routed": 14,
+     "occurrences": 44
+    },
+    {
+     "token": "Ġgb",
+     "bytes": "206762",
+     "routed": 7,
+     "occurrences": 8
+    },
+    {
+     "token": "Ġ",
+     "bytes": "20",
+     "routed": 5,
+     "occurrences": 35
+    },
+    {
+     "token": "Ķ",
+     "bytes": "94",
+     "routed": 4,
+     "occurrences": 36
+    },
+    {
+     "token": ",",
+     "bytes": "2c",
+     "routed": 4,
+     "occurrences": 14
+    },
+    {
+     "token": "Ġsu",
+     "bytes": "207375",
+     "routed": 4,
+     "occurrences": 4
+    },
+    {
+     "token": "Ġw",
+     "bytes": "2077",
+     "routed": 2,
+     "occurrences": 10
+    }
+   ]
+  },
+  "fongbe_subtoken_probes/acute_precomposed": {
+   "tokens": 566,
+   "routed_share": 0.12190812720848057,
+   "by_token_kind": {
+    "ascii": {
+     "tokens": 336,
+     "share_of_tokens": 0.5936395759717314,
+     "routed": 30,
+     "routed_share": 0.08928571428571429
+    },
+    "lead": {
+     "tokens": 108,
+     "share_of_tokens": 0.19081272084805653,
+     "routed": 19,
+     "routed_share": 0.17592592592592593
+    },
+    "other_non_ascii": {
+     "tokens": 122,
+     "share_of_tokens": 0.21554770318021202,
+     "routed": 20,
+     "routed_share": 0.16393442622950818
+    }
+   },
+   "most_routed_tokens": [
+    {
+     "token": "É",
+     "bytes": "c9",
+     "routed": 19,
+     "occurrences": 108
+    },
+    {
+     "token": "ĸ",
+     "bytes": "96",
+     "routed": 14,
+     "occurrences": 38
+    },
+    {
+     "token": "Ķ",
+     "bytes": "94",
+     "routed": 6,
+     "occurrences": 48
+    },
+    {
+     "token": "Ġ",
+     "bytes": "20",
+     "routed": 6,
+     "occurrences": 34
+    },
+    {
+     "token": ",",
+     "bytes": "2c",
+     "routed": 4,
+     "occurrences": 18
+    },
+    {
+     "token": "Ġgb",
+     "bytes": "206762",
+     "routed": 3,
+     "occurrences": 5
+    },
+    {
+     "token": "Ġw",
+     "bytes": "2077",
+     "routed": 2,
+     "occurrences": 6
+    },
+    {
+     "token": "Ġay",
+     "bytes": "206179",
+     "routed": 2,
+     "occurrences": 3
+    }
+   ]
+  },
+  "fongbe_subtoken_probes/acute_combining": {
+   "tokens": 696,
+   "routed_share": 0.09626436781609195,
+   "by_token_kind": {
+    "ascii": {
+     "tokens": 380,
+     "share_of_tokens": 0.5459770114942529,
+     "routed": 32,
+     "routed_share": 0.08421052631578947
+    },
+    "lead": {
+     "tokens": 148,
+     "share_of_tokens": 0.21264367816091953,
+     "routed": 21,
+     "routed_share": 0.14189189189189189
+    },
+    "other_non_ascii": {
+     "tokens": 168,
+     "share_of_tokens": 0.2413793103448276,
+     "routed": 14,
+     "routed_share": 0.08333333333333333
+    }
+   },
+   "most_routed_tokens": [
+    {
+     "token": "É",
+     "bytes": "c9",
+     "routed": 21,
+     "occurrences": 148
+    },
+    {
+     "token": "Ġgb",
+     "bytes": "206762",
+     "routed": 16,
+     "occurrences": 16
+    },
+    {
+     "token": "ĸ",
+     "bytes": "96",
+     "routed": 10,
+     "occurrences": 44
+    },
+    {
+     "token": "Ġ",
+     "bytes": "20",
+     "routed": 6,
+     "occurrences": 48
+    },
+    {
+     "token": ",",
+     "bytes": "2c",
+     "routed": 2,
+     "occurrences": 2
+    },
+    {
+     "token": "Ġw",
+     "bytes": "2077",
+     "routed": 2,
+     "occurrences": 6
+    },
+    {
+     "token": "Ľ",
+     "bytes": "9b",
+     "routed": 2,
+     "occurrences": 40
+    },
+    {
+     "token": "Ġbi",
+     "bytes": "206269",
+     "routed": 2,
+     "occurrences": 10
+    }
+   ]
+  }
+ }
+}
