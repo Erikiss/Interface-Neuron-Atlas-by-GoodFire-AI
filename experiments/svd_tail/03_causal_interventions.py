@@ -34,8 +34,8 @@ H, I, E, K = R.tc.hidden_size, R.tc.moe_intermediate_size, R.tc.num_experts, R.t
 all_items, _ = P.build(tok, cfg)
 task_items = [it for it in all_items if it["target_ids"]]
 kl_items = [it for it in all_items if it["suite"] == "neg_kl_and_b2_triggers"]
-MAX_TOKENS = 8192
-CHUNK = 8 if R.device.type == "cpu" else 16                 # Bedingungen je Durchgang durch die Schichten nach dem Eingriff
+MAX_TOKENS = 4096                                           # Token je Stapel; eine DeltaNet-Schicht braucht dafür kurzzeitig rund 2 GB
+CHUNK = 4 if R.device.type == "cpu" else 16                 # Bedingungen je Durchgang durch die Schichten nach dem Eingriff
 LOOKUP_SITES = ("at_A0_predicts_dot_byte", "at_dot_byte")   # Stellen der Braille-Zelle, an denen die Zentroide gebildet werden
 H3_FLIP = 0.5                                               # H3: mehr als dieser Anteil der Vektoren wechselt den nächsten Zentroid
 
@@ -190,7 +190,8 @@ def intervene(site, items, build_conditions, reference):
                 if it["id"] in reference and R.logits(finals["baseline"][cuts[k]:cuts[k + 1]]).argmax(-1).tolist() != reference[it["id"]]:
                     raise RuntimeError(f"nicht reproduzierbare Baseline: {it['id']} weicht an Schicht {site} vom früheren Lauf ab")
             print(f"  Baseline stimmt mit dem früheren Lauf überein ({len(reference)} Einträge)")
-        print(f"  Bedingungen {c0 + len(chunk)}/{len(todo)} fertig, {time.time() - t_start:.0f}s", flush=True)
+        R.memory.append(dict(C.memory_report(R.device), at=f"Schicht {site}: {c0 + len(chunk)} von {len(todo)} Bedingungen"))
+        print(f"  Bedingungen {c0 + len(chunk)}/{len(todo)} fertig, {time.time() - t_start:.0f}s | {R.memory[-1]}", flush=True)
     ctx.update(routed_rows=routed_rows)
     return conds, finals, cuts, ctx
 

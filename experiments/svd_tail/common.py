@@ -12,6 +12,7 @@ import hashlib
 import json
 import math
 import os
+import resource
 import subprocess
 import time
 import urllib.request
@@ -218,6 +219,7 @@ def memory_report(device):
         mem = {line.split(":")[0]: int(line.split()[1]) for line in f}
     out["ram_total_gib"] = round(mem["MemTotal"] / 2**20, 2)
     out["ram_available_gib"] = round(mem["MemAvailable"] / 2**20, 2)
+    out["process_peak_rss_gib"] = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**20, 2)
     if torch.device(device).type == "cuda":
         free, total = torch.cuda.mem_get_info(device)
         out["vram_total_gib"], out["vram_free_gib"] = round(total / 2**30, 2), round(free / 2**30, 2)
