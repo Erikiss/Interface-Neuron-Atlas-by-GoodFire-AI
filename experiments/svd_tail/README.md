@@ -50,17 +50,19 @@ Jede Phase verlangt ein bestandenes Ergebnis der vorherigen Phase **mit demselbe
 ab. Wer `config.yaml` ändert, beginnt also wieder bei Phase 0. Phase 3 prüft zusätzlich, dass das Modell ohne
 Eingriff Token für Token dieselben Ausgaben liefert wie in Phase 2.
 
-Bedarf: 35 GB Platte für den Checkpoint (eine Datei je Schicht, wird bei Bedarf geladen), 15 GB RAM.
+Bedarf: 35 GB Platte für den Checkpoint (eine Datei je Schicht, wird bei Bedarf geladen) und 15 GB RAM. Phase 3
+belegte in der Spitze 10,8 GB; der Lauf hatte 13,4 GB zur Verfügung.
 Eine GPU ist nicht nötig. Ist eine da, rechnen die Phasen 2 und 3 dort – ebenfalls in float32, damit die Ergebnisse
 nicht vom Gerät abhängen. Für Colab gibt es `notebooks/svd_tail_gpu.ipynb`; ein Lauf auf einer T4 liegt in
-`results/gpu_t4/` (Phase 2 in 9 Minuten, Phase 3 in 31 Minuten).
+`results/gpu_t4/` (Phase 2 in 9 Minuten, Phase 3 in 31 Minuten). Der Vergleich mit dem CPU-Lauf steht in
+`ERGEBNISSE.md` unter „CPU gegen GPU".
 
 | Phase | Dauer auf 4 CPU-Kernen | Netz |
 |---|---|---|
 | 0 | 10 s | Header der Schicht-Dateien, ein Experte des bf16-Originals |
 | 1 | 15 min | vier Schicht-Dateien (3,4 GB), Experten des bf16-Originals per Range-Request |
 | 2 | 16 min | alle 40 Schicht-Dateien (35 GB) |
-| 3 | ca. 90 min | ein Experte des bf16-Originals |
+| 3 | 99 min | ein Experte des bf16-Originals |
 
 ## Wie gerechnet wird
 

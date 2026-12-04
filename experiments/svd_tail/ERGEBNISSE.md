@@ -1,8 +1,8 @@
 # Ergebnisse: SVD-Tail-Experiment an Qwen3.6-35B-A3B
 
-Stand: 4. Dezember 2026. Alle vier Phasen sind ausgewertet. Die Phasen 0 bis 2 liefen auf der CPU, die Phasen 2
-und 3 zusätzlich auf einer GPU (Colab, T4). **Die Zahlen zu Phase 3 stammen bisher aus dem GPU-Lauf; der CPU-Lauf
-von Phase 3 rechnet noch** und wird nachgetragen.
+Stand: 4. Dezember 2026. Alle vier Phasen sind gelaufen und ausgewertet: die Phasen 0 bis 3 auf der CPU, die
+Phasen 2 und 3 zusätzlich auf einer GPU (Colab, T4). Die Zahlen im Text stammen aus den CPU-Läufen. Wie weit CPU
+und GPU übereinstimmen, steht im Abschnitt „CPU gegen GPU".
 
 Alle Zahlen stammen aus den JSON-Dateien in `results/`; die Datei steht jeweils dabei. Wie gerechnet wurde und wo
 die Umsetzung vom Dossier abweicht, steht in `README.md`.
@@ -25,6 +25,10 @@ kopieren (97 %), aber kaum in Hex umsetzen (27 %) und gar nicht aus Base64 dekod
 diesen Aufgaben genauso sicher geroutet wie im Englischen. In Fon-Fließtext ist der Experte auf 3,8 % der Token
 aktiv, in englischem Fließtext auf keinem einzigen.
 
+CPU und GPU liefern dieselben Befunde. In Phase 2 sind alle 240 Modellausgaben Token für Token gleich. In Phase 3
+ist bei 46 von 49 Eingriffen jede einzelne Aufgabe auf beiden Geräten gleich bewertet; die drei übrigen stören
+auf den beiden Geräten in verschiedene Richtungen und sind deshalb nicht vergleichbar.
+
 ## Was gelaufen ist
 
 | Phase | Ergebnisdatei | Dauer | Gerät |
@@ -32,9 +36,9 @@ aktiv, in englischem Fließtext auf keinem einzigen.
 | 0 Architektur | `phase0_20261204T140713Z.json` | 10 s | 4 CPU-Kerne |
 | 1 Gewichte | `phase1_20261204T142135Z.json` | 15 min | 4 CPU-Kerne |
 | 2 Aktivierungen | `phase2_20261204T152450Z.json` | 16 min | 4 CPU-Kerne |
+| 3 Eingriffe | `phase3_20261204T201315Z.json` | 99 min | 4 CPU-Kerne |
 | 2 Aktivierungen | `gpu_t4/phase2_20261204T154815Z.json` | 9 min | Colab, T4 |
 | 3 Eingriffe | `gpu_t4/phase3_20261204T161925Z.json` | 31 min | Colab, T4 |
-| 3 Eingriffe | läuft | | 4 CPU-Kerne |
 
 Phase 2 lief auf der CPU zweimal, weil die erste Fassung der Auswertung gleiche Zeilen mehrfach in die Spektren des
 DeltaNet-Ausgangs zählte (die Aufgaben-Prompts beginnen alle mit demselben Chat-Vorspann). Verhalten und Routing
@@ -44,8 +48,9 @@ Phase 3 brauchte auf der CPU drei Anläufe. Der erste überschritt das Speicherl
 wurde beendet; seitdem rechnet das Skript mit halb so großen Stapeln. Der zweite rechnete alle Eingriffe und
 scheiterte dann an der eigenen Prüfung: Ein wirkungsloser Eingriff (Ausgang mal 1) wich bei einem Text um
 4,2 · 10⁻⁵ KL von der Baseline ab, weil sich mehrere Eingriffe einen Stapel teilten. Der dritte rechnet jeden
-Eingriff in den Stapeln der Baseline und läuft noch. Der GPU-Lauf stammt aus der Fassung mit geteilten Stapeln;
-dort blieb die Abweichung des wirkungslosen Eingriffs bei 1,6 · 10⁻⁷.
+Eingriff in den Stapeln der Baseline; dort ist die Abweichung der wirkungslosen Eingriffe bei allen 270 Texten
+exakt 0. Der GPU-Lauf stammt aus der Fassung mit geteilten Stapeln; dort blieb die Abweichung des wirkungslosen
+Eingriffs bei 1,6 · 10⁻⁷.
 
 ## Phase 0: Architektur und Gewichtsformat
 
@@ -254,8 +259,13 @@ und die 30 Neg-KL-Prompts. Verglichen wird mit dem Lauf ohne Eingriff: der Antei
 (30 Aufgaben je Gruppe) und die KL-Divergenz der Ausgabeverteilung an den Antwortstellen. In Klammern steht, wie
 viele Aufgaben durch den Eingriff verloren gehen und wie viele dazukommen.
 
-Die Zahlen stammen aus dem GPU-Lauf (`gpu_t4/phase3_20261204T161925Z.json`). Ohne Eingriff liefert das Modell dort
-Token für Token dieselben Ausgaben wie in Phase 2.
+Die Zahlen stammen aus dem CPU-Lauf (`phase3_20261204T201315Z.json`). Drei Prüfungen sind dort bestanden:
+
+- Ohne Eingriff liefert das Modell Token für Token dieselben Ausgaben wie in Phase 2.
+- Zwei wirkungslose Eingriffe (Ausgang mal 1, Rekonstruktion aus allen 512 Singulärwerten) lassen die
+  Ausgabeverteilung bei allen 270 Texten exakt unverändert.
+- Der Eingriff über die Verschiebung des Schichtausgangs entspricht dem Ersetzen der Gewichte im Modul (größte
+  Abweichung 3 · 10⁻⁷ bei einer Verschiebung von 0,15).
 
 ### Was L33/E228 trägt: der Experte ausgeschaltet
 
@@ -360,9 +370,9 @@ den 16 führenden Ausgangsrichtungen oder innerhalb dieses Unterraums.
 | Störung (10 % der Norm) | KL bei Braille | KL bei Fongbe: Hex |
 |---|---|---|
 | orthogonal, zwei Zufallsrichtungen | 0,0005 und 0,0010 | 0,0041 und 0,0038 |
-| im führenden Unterraum | 0,0009 | 0,0052 |
+| im führenden Unterraum | 0,0005 | 0,0057 |
 
-Höchstens eine Aufgabe je Gruppe ändert sich. Bei 1 % der Norm liegt die KL bei höchstens 0,0007. Der Experte
+Höchstens eine Aufgabe je Gruppe ändert sich. Bei 1 % der Norm liegt die KL bei höchstens 0,0005. Der Experte
 reagiert auf Störungen in beiden Richtungen ähnlich schwach.
 
 ### H3: Lokale Quantisierung
@@ -417,14 +427,16 @@ Antwortstellen, bei den Neg-KL-Prompts die am letzten Token.
 | ausgeschaltet | Braille, Hex, Base64 (acht Gruppen) | Neg-KL A: Aussagen | Neg-KL B: Base64-Auslöser | Neg-KL C: Code mit Vorzeichenfehler |
 |---|---|---|---|---|
 | L33/E228 | 0,0006 bis 0,27 | unter 10⁻⁶ | 0,020 (höchstens 0,104) | unter 10⁻⁶ |
-| L30/E142 | 0 | 0,0001 | 0,0001 | 0,0029 (höchstens 0,0070) |
+| L30/E142 | im Betrag unter 10⁻⁸ | 0,0001 | 0,0001 | 0,0029 (höchstens 0,0070) |
 | L30/E81 | höchstens 0,00001 | 0,00005 | unter 10⁻⁵ | 0,0020 (höchstens 0,0076) |
 
 - **Keine Kreuzwirkung.** L33/E228 wirkt auf die Recoding-Aufgaben und auf die Neg-KL-Prompts mit Base64-Inhalt, wo
   er auf 32 % der Token gewählt wird. Die beiden Experten aus Schicht 30 wirken schwach auf die Code-Prompts und gar
   nicht auf die Recoding-Aufgaben. Auch kausal zeigt sich also kein gemeinsamer Kanal (H4).
 - **Die Kontrolle ist schwach.** L30/E142 wird in den acht Aufgabengruppen an keinem einzigen Token gewählt,
-  L30/E81 an einem von 14.214 (Phase 2). Dass ihr Ausschalten dort nichts ändert, folgt schon daraus.
+  L30/E81 an einem von 14.214 (Phase 2). Dass ihr Ausschalten dort nichts ändert, folgt schon daraus. Die Werte
+  unter 10⁻⁸ bei L30/E142 sind keine Wirkung des Eingriffs: Zwei verschiedene Eingriffe an diesem Experten liefern
+  dort bis auf die letzte Stelle dieselbe Zahl.
 - **Das Paar `B2_b64_decode`** (richtige und verkehrte Fassung): Die KL am letzten Token liegt bei höchstens
   5 · 10⁻⁷, zu klein, um sie von null zu unterscheiden. Die Erwartung des Dossiers, dass ein Eingriff an L30/E81
   oder L30/E142 dieses Paar verschiebt, bestätigt sich am nachgebauten Prompt nicht.
@@ -433,8 +445,9 @@ Antwortstellen, bei den Neg-KL-Prompts die am letzten Token.
 
 ### CPU gegen GPU
 
-Verglichen ist bisher Phase 2 (`phase2_20261204T152450Z.json` gegen `gpu_t4/phase2_20261204T154815Z.json`); beide
-rechnen in float32 mit denselben, auf bf16 gerundeten Gewichten.
+Beide Geräte rechnen in float32 mit denselben, auf bf16 gerundeten Gewichten.
+
+**Phase 2** (`phase2_20261204T152450Z.json` gegen `gpu_t4/phase2_20261204T154815Z.json`):
 
 - **Gleiche Ausgaben.** Alle 240 Aufgaben ergeben auf beiden Geräten Token für Token dieselben wahrscheinlichsten
   Token. Trefferquoten und Zeichenfehlerraten sind identisch, ebenso die Routing-Häufigkeiten der fünf
@@ -444,15 +457,36 @@ rechnen in float32 mit denselben, auf bf16 gerundeten Gewichten.
 - **Stetige Kennzahlen.** Von 27.555 verglichenen Zahlen sind 23.480 identisch. Die übrigen weichen im Median um
   1,3 · 10⁻⁶ relativ ab, 95 % um weniger als 10⁻⁴.
 
-Die Wahl der acht Experten ist eine harte Schwelle: Liegen der achte und der neunte Experte fast gleichauf, genügt
-ein Rundungsunterschied, damit ein anderer zum Zug kommt. Vermutlich erklärt das auch, warum ein wirkungsloser
-Eingriff in geteilten Stapeln nicht exakt wirkungslos blieb; geprüft ist das nicht. Die Abweichung betrug dort
-bei einem Text 4,2 · 10⁻⁵ KL (CPU) und 1,6 · 10⁻⁷ (GPU). KL-Werte dieser Größe sind im GPU-Lauf also keine Wirkung
-des Eingriffs.
+**Phase 3** (`phase3_20261204T201315Z.json` gegen `gpu_t4/phase3_20261204T161925Z.json`). Die beiden Läufe
+unterscheiden sich nicht nur im Gerät: Der GPU-Lauf rechnete mehrere Eingriffe in einem gemeinsamen Stapel, der
+CPU-Lauf jeden Eingriff in den Stapeln der Baseline.
 
-Abbildungen zu Phase 3 liegen in `results/gpu_t4/`: `phase3_20261204T161925Z_tail_ablation_english.png` und
+- **Gleiche Bewertung jeder Aufgabe.** Bei 46 der 49 Eingriffe ist jede der 240 Aufgaben auf beiden Geräten gleich
+  bewertet: 11.040 Paare aus Aufgabe und Eingriff, keine Abweichung. Die Trefferquoten in diesem Dokument gelten
+  damit für beide Läufe.
+- **Gleiche Verschiebung der Ausgabe.** Die mittlere KL je Gruppe weicht bei diesen 46 Eingriffen im Median um
+  2 · 10⁻⁵ relativ ab, höchstens um 1,4 % (328 Werte über 10⁻⁴). Je Text und Eingriff liegen 99 % der 12.420
+  Abweichungen unter 10⁻⁵; fünf sind größer als 0,001, die größte beträgt 0,005 bei einer KL von 0,12.
+- **Gleiche Befunde.** H2 und H3 fallen gleich aus: dieselben Einbrüche bei jedem Rang, derselbe größte Anteil an
+  Zentroid-Wechseln (7,6 %). Die KL-Werte der Kontrolle an Schicht 30 stimmen bis auf 4 · 10⁻⁸ überein.
+- **Ausnahme: die Störung im führenden Unterraum.** Die drei Eingriffe dieser Familie weichen ab. Bei 10 % der
+  Norm liegt die KL bei Braille auf der CPU bei 0,0005 und auf der GPU bei 0,0009, und eine Fon-Braille-Aufgabe
+  geht nur auf der GPU verloren. Die Störrichtung wird aus den führenden Singulärvektoren gebildet, deren
+  Vorzeichen eine SVD nicht festlegt. CPU und GPU stören deshalb vermutlich in verschiedene Richtungen desselben
+  Unterraums; nachgeprüft ist das nicht. Die orthogonale Störung hängt vom Vorzeichen nicht ab und stimmt überein.
+- **Einzelne Texte reagieren verschieden.** Eine orthogonale Störung von 0,1 % der Norm verschiebt einen
+  Fon-Hex-Text auf der CPU um 5 · 10⁻⁴ KL, auf der GPU um 2 · 10⁻⁷. Im Mittel der Gruppe fällt das nicht ins
+  Gewicht (5 · 10⁻⁵ gegen 3 · 10⁻⁵).
+
+Die Wahl der acht Experten ist eine harte Schwelle: Liegen der achte und der neunte Experte fast gleichauf, genügt
+ein Rundungsunterschied, damit ein anderer zum Zug kommt. Vermutlich erklärt das die abweichenden
+Routing-Entscheidungen und auch, warum ein wirkungsloser Eingriff in geteilten Stapeln nicht exakt wirkungslos
+blieb; geprüft ist das nicht. Die Abweichung betrug dort bei einem Text 4,2 · 10⁻⁵ KL (CPU) und 1,6 · 10⁻⁷ (GPU).
+In getrennten Stapeln ist sie auf der CPU exakt 0.
+
+Abbildungen zu Phase 3 liegen in `results/`: `phase3_20261204T201315Z_tail_ablation_english.png` und
 `…_tail_ablation_fongbe.png` (Tail gegen Spitze), `…_alpha_sweep_english.png` und `…_alpha_sweep_fongbe.png`,
-`…_quantization_perturbation.png`.
+`…_quantization_perturbation.png`. Dieselben Abbildungen aus dem GPU-Lauf liegen in `results/gpu_t4/`.
 
 ## Die Fongbe-Spur im Überblick
 
@@ -493,8 +527,12 @@ Abbildungen zu Phase 3 liegen in `results/gpu_t4/`: `phase3_20261204T161925Z_tai
 - **Dämpfung der Spitze.** Um so viel Energie zu entfernen wie der Tail unter Rang 128 enthält, müssen 128 bis 256
   führende Singulärwerte gedämpft werden, bei Rang 32 sind es 256 bis 512. Bei kleinen Rängen trifft die Gegenprobe
   also nicht mehr nur die Spitze.
-- **Geteilte Stapel im GPU-Lauf.** Im GPU-Lauf von Phase 3 teilen sich mehrere Eingriffe einen Stapel. Sehr kleine
-  KL-Werte können dort Rundungsunterschiede enthalten (siehe „CPU gegen GPU").
+- **Geteilte Stapel im GPU-Lauf.** Im GPU-Lauf von Phase 3 teilen sich mehrere Eingriffe einen Stapel; die jetzige
+  Fassung mit getrennten Stapeln ist auf der GPU nicht gelaufen. Der Vergleich von Phase 3 zwischen CPU und GPU
+  mischt deshalb zwei Unterschiede, das Gerät und die Stapelung.
+- **Störrichtung im Unterraum.** Die Richtung der Störung im führenden Unterraum hängt vom Vorzeichen der
+  Singulärvektoren ab und ist über Geräte hinweg nicht festgelegt. Diese drei Eingriffe lassen sich zwischen CPU
+  und GPU nicht vergleichen.
 - **Viele Vergleiche.** Phase 1 prüft 45 Tail-Kennzahlen und 32 Unterraum-Vergleiche; einzelne Werte um |z| = 2
   sind dabei zu erwarten.
 - **Vorgegebene Soll-Ausgabe.** Gemessen wird mit vorgegebener Soll-Ausgabe statt freier Erzeugung. Für „ganz
