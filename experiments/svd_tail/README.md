@@ -84,7 +84,14 @@ wie bei gieriger Erzeugung. CER und Token-Entropie stammen aus diesen Vorhersage
 Experte verschiebt den Ausgang der Schicht um `Routing-Gewicht · (E'(x) − E(x))`. Phase 3 rechnet alle Texte
 einmal bis zur Eingriffsschicht, bildet für jede Bedingung diese Verschiebung und rechnet nur die Schichten
 danach neu. Dass das dem Ersetzen der Gewichte im Modul entspricht, prüft das Skript bei jedem Lauf an einem
-Stapel. Das Routing selbst bleibt unverändert.
+Stapel. Das Routing in der Eingriffsschicht bleibt unverändert.
+
+Jede Bedingung läuft in genau den Stapeln, in denen auch der Lauf ohne Eingriff rechnet. In float32 hängt das
+Ergebnis eines Textes leicht davon ab, welche anderen Texte im selben Stapel liegen: In einem Lauf, in dem sich
+mehrere Bedingungen einen Stapel teilten, wich ein wirkungsloser Eingriff (Ausgang mal 1) bei einem Text um
+4,2 · 10⁻⁵ KL von der Baseline ab. Mit gleichen Stapeln ist die Abweichung exakt null. Das Skript rechnet die
+beiden wirkungslosen Eingriffe (Ausgang mal 1, Rekonstruktion mit vollem Rang) deshalb im ersten Durchgang und
+bricht ab, wenn sie die Ausgabe verändern.
 
 ## Die Fongbe-Spur
 
