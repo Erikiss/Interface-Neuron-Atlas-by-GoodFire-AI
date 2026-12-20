@@ -10,6 +10,7 @@ const S = {
   'brand.tag': ['inoffiziell', 'unofficial'],
   'nav.search': ['Suche', 'Search'],
   'nav.map': ['Karte', 'Map'],
+  'nav.vr': ['3D / VR', '3D / VR'],
   'nav.batch': ['Batch', 'Batch'],
   'nav.about': ['Über', 'About'],
   'nav.region': ['Region herunterladen', 'Download region'],

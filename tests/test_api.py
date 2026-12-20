@@ -26,6 +26,25 @@ def test_info_glossary_and_llms_txt(client):
     assert static.status_code == 200 and static.headers["cache-control"] == "no-cache"
 
 
+def test_vr_page_and_its_files_are_served(client):
+    import re
+    from pathlib import Path
+
+    page = client.get("/vr")
+    assert page.status_code == 200 and page.headers["cache-control"] == "no-cache"
+    assert '/static/js/vr.js' in page.text
+    script = client.get("/static/js/vr.js")
+    assert script.status_code == 200
+    # Everything the page needs comes from this server: the headset may be offline apart from it.
+    assert not re.search(r"https?://", script.text) and not re.search(r'(src|href)="https?://', page.text)
+    for wanted in set(re.findall(r"\$\('([\w-]+)'\)", script.text)):
+        assert f'id="{wanted}"' in page.text, wanted
+    assert client.get("/static/vendor/three.min.js").status_code == 200
+    assert "MIT" in client.get("/static/vendor/three.LICENSE").text
+    import neuron_atlas
+    assert (Path(neuron_atlas.__file__).parent / "web" / "vendor" / "three.min.js").stat().st_size > 100_000
+
+
 def test_search_get_and_post_agree(client):
     got = client.get(
         "/api/v1/search", params={"q": "names", "cat": "mono,fn", "layer": "4..9", "facets": "true"}
