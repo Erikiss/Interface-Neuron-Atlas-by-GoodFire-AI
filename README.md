@@ -283,6 +283,25 @@ neuron-atlas geometry map out/hash.html -q "hash OR base64 OR hex" --method umap
 neuron-atlas geometry graph out/graph.graphml
 ```
 
+### 3D- und VR-Ansicht
+
+Unter `/vr` (in der Oberfläche: „3D / VR“) steht dieselbe semantische Karte als begehbarer Turm:
+Jeder Pol ist ein Punkt, die Lage in der Ebene ist die Kartenposition (`/api/v1/map`), die Höhe
+ist der Layer – ein Stockwerk je Layer. Ein Klick auf einen Punkt zeigt Überschrift und Modi des
+Pols und zeichnet seine Nachbarschaft aus `/api/v1/graph` ein: Gate-Kanten gelb, Up-Kanten blau,
+Leser rosa; Nachbar-Neuronen, die nicht im Atlas stehen, sitzen als graue Punkte auf ihrem Layer.
+Suche, „Ähnliche“ und ein Klick auf eine Cluster-Beschriftung blenden alles andere ab. Farbe
+wahlweise nach Kategorie, Cluster oder Layer. Parameter: `/vr?method=umap&clusters=40&q=hash`.
+
+Am Bildschirm: ziehen dreht, Mausrad oder zwei Finger zoomen. In einer WebXR-Brille (etwa Meta
+Quest, im Quest-Browser öffnen und „VR“ wählen): Abzug oder Daumen-Zeigefinger-Griff wählt einen
+Punkt, der seitliche Greifknopf – oder der Abzug ins Leere – hält die Wolke fest und bewegt sie,
+mit beiden Händen lässt sie sich größer ziehen und drehen. WebXR verlangt HTTPS oder `localhost`:
+also eine HTTPS-Adresse (Codespace, Tunnel) oder per USB `adb reverse tcp:8000 tcp:8000` und in
+der Brille `http://localhost:8000/vr`. three.js liegt bei (`web/vendor`, MIT-Lizenz), die Seite
+lädt nichts von außen. Geprüft ist die Ansicht im Desktop-Browser samt dem Strahl-Pfad der
+Controller; auf einer echten Brille ist sie noch nicht getestet.
+
 ```python
 import pandas as pd
 firings = pd.read_parquet("out/tables/firings.parquet")        # eine Zeile pro Feuerung

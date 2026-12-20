@@ -706,6 +706,10 @@ def create_app(atlas: Atlas | None = None, settings: Settings | None = None, *, 
         def index() -> Response:
             return FileResponse(WEB_DIR / "index.html", headers={"Cache-Control": "no-cache"})
 
+        @app.get("/vr", include_in_schema=False)
+        def vr_page() -> Response:
+            return FileResponse(WEB_DIR / "vr.html", headers={"Cache-Control": "no-cache"})
+
     else:  # pragma: no cover - the web directory ships with the package
 
         @app.get("/", include_in_schema=False)
