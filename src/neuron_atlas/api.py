@@ -54,6 +54,8 @@ from .models import (
 )
 from .search import int_list
 from .service import Atlas, NotFound
+from .susceptibility.index import Index
+from .susceptibility.interfaces import router
 from .upstream import DamagedFile, NotMirrored, UpstreamBusy, UpstreamError
 
 WEB_DIR = Path(__file__).parent / "web"
@@ -84,11 +86,19 @@ def _csv_int(value: str | None, name: str) -> list[int] | None:
         raise HTTPException(400, str(exc)) from None
 
 
-def create_app(atlas: Atlas | None = None, settings: Settings | None = None, *, mcp: bool = True) -> FastAPI:
+def create_pythia_app() -> FastAPI:
+    return create_app(pythia_only=True)
+
+
+def create_app(atlas: Atlas | None = None, settings: Settings | None = None, *, mcp: bool = True, pythia_only: bool = False) -> FastAPI:
     """Build the application.  Pass an :class:`Atlas` to share one, or settings to create one."""
     owned = atlas is None
-    atlas = atlas or Atlas(settings)
-    settings = atlas.settings
+    if pythia_only:
+        atlas = None
+        settings = settings or Settings.from_env()
+    else:
+        atlas = atlas or Atlas(settings)
+        settings = atlas.settings
     redact_access_log()  # keys sent as ?api_key= must not end up in log files
 
     mcp_server = None
@@ -97,15 +107,16 @@ def create_app(atlas: Atlas | None = None, settings: Settings | None = None, *, 
         try:
             from .mcp_server import build_server, http_app
 
-            mcp_server = build_server(atlas)
+            mcp_server = build_server(atlas, settings)
             mcp_app = http_app(mcp_server, settings)
         except ImportError:
             mcp_server = mcp_app = None  # the optional "mcp" package is not installed
 
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI):  # noqa: ANN202
-        warm = threading.Thread(target=_warm, args=(atlas,), name="atlas-warm", daemon=True)
-        warm.start()
+        if atlas is not None:
+            warm = threading.Thread(target=_warm, args=(atlas,), name="atlas-warm", daemon=True)
+            warm.start()
         try:
             if mcp_server is not None:
                 async with mcp_server.session_manager.run():
@@ -114,9 +125,9 @@ def create_app(atlas: Atlas | None = None, settings: Settings | None = None, *, 
                 yield
         finally:
             # Stop background downloads so that the process can exit promptly.
-            if owned:
+            if atlas is not None and owned:
                 atlas.close()
-            else:
+            elif atlas is not None:
                 atlas.stop_jobs()
 
     app = FastAPI(
@@ -203,6 +214,21 @@ def create_app(atlas: Atlas | None = None, settings: Settings | None = None, *, 
     @app.exception_handler(ValueError)
     async def _bad_request(_request: Request, exc: ValueError) -> JSONResponse:
         return JSONResponse({"error": "bad_request", "detail": str(exc)}, status_code=400)
+
+    app.include_router(router(Index(settings.data_dir)), dependencies=[api])
+
+    @app.get("/pythia", include_in_schema=False)
+    def pythia() -> Response:
+        return FileResponse(WEB_DIR / "pythia.html", headers={"Cache-Control": "no-cache"})
+
+    if pythia_only:
+        app.summary = "Pythia-Suszeptibilitätsatlas"
+        app.description = "Lokale Messungen und Vorhersagen"
+        app.add_api_route("/", pythia, include_in_schema=False)
+        app.mount("/static", _RevalidatedStatic(directory=WEB_DIR), name="static")
+        if mcp_app is not None:
+            app.mount("/mcp", mcp_app)
+        return app
 
     def _includes(value: str | None, default: tuple[str, ...] = DEFAULT_INCLUDES) -> list[str]:
         items = _csv(value)

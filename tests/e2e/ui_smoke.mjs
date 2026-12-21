@@ -234,7 +234,7 @@ async function main() {
     console.error(`No server at ${BASE} (GET /healthz failed). Start one first; see the header of this file.`);
     process.exit(2);
   }
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
   const context = await browser.newContext({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: 1, locale: 'de-DE' });
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE }).catch(() => {});
   const page = await context.newPage();

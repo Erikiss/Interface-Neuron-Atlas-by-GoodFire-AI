@@ -1,5 +1,7 @@
 # Neuron Atlas Interface
 
+> **[Pythia-Suszeptibilitätsatlas](docs/pythia/README.md)** · Offline-Start, lokale Token- und Clustersuche, Vergleich, Experimente und Exporte unter `/pythia`.
+
 Such-Oberfläche, REST-API, MCP-Server (für Chatbots), Download-Werkzeug und Geometrie-Toolkit
 für den [Qwen3.6 Neuron Atlas](https://www.goodfire.com/research/public_neuron_atlas) von Goodfire.
 

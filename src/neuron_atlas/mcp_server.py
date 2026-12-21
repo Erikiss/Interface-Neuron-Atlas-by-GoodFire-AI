@@ -254,21 +254,28 @@ def _parts(include: str) -> list[str]:
     return [p.strip() for p in include.split(",") if p.strip()] or ["modes"]
 
 
-def build_server(atlas: Atlas) -> MCPServer:
+def build_server(atlas: Atlas | None, settings: Settings | None = None) -> MCPServer:
     """Create the MCP server for an :class:`Atlas`."""
     from . import __version__
 
     # The SDK sets up logging for the whole process (logging.basicConfig) at the level given here; at its
     # default INFO every HTTP request of every library is printed (server console, notebooks).
+    instructions = INSTRUCTIONS if atlas else "Pythia Neuron Atlas: use susceptibility_runs first."
     server = None
     for extra in ({"version": __version__, "log_level": "WARNING"}, {"log_level": "WARNING"}, {}):
         try:
-            server = MCPServer("neuron-atlas", instructions=INSTRUCTIONS, **extra)
+            server = MCPServer("neuron-atlas", instructions=instructions, **extra)
             break
         except (TypeError, ValueError):  # older SDKs lack one of the arguments
             continue
     assert server is not None
-    settings = atlas.settings
+    from .susceptibility.index import Index
+    from .susceptibility.interfaces import register
+
+    settings = atlas.settings if atlas else settings or Settings.from_env()
+    register(server, Index(settings.data_dir))
+    if atlas is None:
+        return server
 
     async def run(fn: Any, *args: Any) -> Any:
         """Run blocking work in a thread; the caller's mistakes come back as readable tool errors."""

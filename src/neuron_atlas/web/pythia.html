@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="de">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pythia · Neuron Atlas</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="/static/pythia.css" />
+  <header>
+    <div class="wrap top">
+      <strong
+        ><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+          <g fill="none" stroke="#7ee1cf" stroke-width="2">
+            <ellipse
+              cx="16"
+              cy="16"
+              rx="14"
+              ry="6"
+              transform="rotate(45 16 16)"
+            />
+            <ellipse
+              cx="16"
+              cy="16"
+              rx="14"
+              ry="6"
+              transform="rotate(-45 16 16)"
+            />
+          </g>
+          <circle cx="16" cy="16" r="3" fill="white" /></svg
+        >Neuron Atlas</strong
+      >
+      <nav>
+        <a href="/pythia" id="browse">Recherche</a
+        ><a href="/pythia?view=experiment" id="lab">Experimente</a>
+      </nav>
+      <a href="/docs">API</a>
+    </div>
+  </header>
+  <main class="wrap">
+    <p id="error" role="alert"></p>
+    <form id="auth" hidden>
+      <label>API-Schlüssel <input type="password" id="key" /></label
+      ><button>Anmelden</button>
+    </form>
+    <section id="research">
+      <div class="intro">
+        <div>
+          <small>GPT-NeoX &nbsp; / &nbsp; Pythia</small>
+          <h1>Suszeptibilitätsatlas</h1>
+        </div>
+        <label>Lauf und Datenversion<select id="run"></select></label>
+      </div>
+      <div class="line"><b id="kind"></b><span id="coverage"></span></div>
+      <form id="filters" class="panel">
+        <label class="grow"
+          >Token oder Cluster<input
+            id="q"
+            type="search"
+            placeholder="z. B. stop"
+            autocomplete="off"
+        /></label>
+        <label
+          >Suchmodus<select id="mode">
+            <option value="word">Wort</option>
+            <option value="exact">Exakte Tokenform</option>
+            <option value="substring">Teilstring</option>
+            <option value="id">Cluster-ID</option>
+          </select></label
+        >
+        <label
+          >Mind. Vorkommen<input
+            type="number"
+            id="minimum"
+            min="1"
+            value="1"
+            required
+        /></label>
+        <button class="primary">Suchen</button>
+        <label class="check"
+          ><input type="checkbox" id="sensitive" /> Groß-/Kleinschreibung
+          beachten</label
+        >
+      </form>
+      <div id="detail"></div>
+      <div class="line">
+        <h2 id="hits" aria-live="polite"></h2>
+        <div class="tools" aria-label="Kopieren und exportieren">
+          <button id="copy" title="Als Text kopieren">Text</button
+          ><button id="md" title="Als Markdown kopieren">Markdown</button
+          ><button id="print">Drucken</button
+          ><select id="download" aria-label="Export">
+            <option value="">Export ↓</option>
+            <option>CSV</option>
+            <option>JSON</option>
+            <option>NDJSON</option>
+          </select>
+        </div>
+      </div>
+      <div class="panel scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Vergleich</th>
+              <th>Token</th>
+              <th>Cluster</th>
+              <th>Vorkommen</th>
+              <th>Größe</th>
+              <th>Anteil im Cluster</th>
+            </tr>
+          </thead>
+          <tbody id="results"></tbody>
+        </table>
+      </div>
+      <p class="hint">
+        ␣ zeigt ein Leerzeichen. Tippen auf ein Token kopiert die Originalform.
+        Zwei Häkchen öffnen den Vergleich.
+      </p>
+      <details>
+        <summary>Datenherkunft und Abdeckung</summary>
+        <p id="provenance"></p>
+        <p>
+          Cluster gruppieren Tokenvorkommen in Kontexten. Sie sind keine
+          Goodfire-Neuronen oder Pole.
+        </p>
+        <a
+          href="https://clusters.timaeus.co/explorer?run=clusters%2Fpythia-1.4b%2F"
+          >Timaeus · 4.5M GT</a
+        >
+        &nbsp;
+        <a
+          href="https://clusters.timaeus.co/explorer?run=clusters%2Fpythia-1.4b-46m-aux-pcs%2F"
+          >Timaeus · 46M Aux</a
+        >
+      </details>
+    </section>
+    <section id="experiment" hidden>
+      <small>Separates Experiment</small>
+      <h1>Stoppverhalten</h1>
+      <p>
+        p ist die bedingte Stoppwahrscheinlichkeit. Die Masse bezieht sich auf
+        beide Tokens im gesamten Vokabular. Tokenübereinstimmung belegt keine
+        Clusteraktivierung.
+      </p>
+      <h2>Masken</h2>
+      <label class="check"
+        ><input type="checkbox" id="safe" /> Nur als sicher markierte
+        Fälle</label
+      >
+      <p>
+        Δp = Strafverzicht minus Referenz. Ein Strich kennzeichnet fehlende
+        Zuordnungen.
+      </p>
+      <div id="masks" class="panel scroll"></div>
+      <h2>Unbehandelter Gitterverlauf</h2>
+      <p>
+        Δt = Stopp minus erster Umlauf. Masken allein erlauben keine Aussage zum
+        Umlauf.
+      </p>
+      <div id="grids" class="panel scroll"></div>
+    </section>
+  </main>
+  <output id="notice"></output>
+  <script type="module" src="/static/pythia.js"></script>
+</html>

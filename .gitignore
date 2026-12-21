@@ -27,3 +27,7 @@ htmlcov/
 
 # Agent worktrees (Claude Code)
 /.claude/worktrees/
+
+# Local Pythia index and journals
+*.sqlite3
+*.sqlite3-*

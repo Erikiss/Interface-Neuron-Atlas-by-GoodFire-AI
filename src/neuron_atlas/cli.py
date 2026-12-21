@@ -27,6 +27,7 @@ from rich.table import Table
 from .config import Settings
 from .models import MirrorRequest, SearchQuery, Selection
 from .service import Atlas, NotFound
+from .susceptibility.interfaces import cli
 from .upstream import AtlasError
 
 app = typer.Typer(
@@ -43,6 +44,7 @@ out = Console()
 err = Console(stderr=True)
 
 _state: dict[str, Any] = {}
+app.add_typer(cli(_state), name="susceptibility")
 
 POLITENESS = (
     "Downloads are rate limited and resumable. The atlas data belongs to Goodfire AI and is subject to "
@@ -458,6 +460,7 @@ def index(
 
 @app.command()
 def serve(
+    pythia_only: bool = False,
     host: Annotated[str, typer.Option(help="Interface to bind; 0.0.0.0 makes the server reachable from other machines.")] = "127.0.0.1",
     port: int = 8000,
     reload: Annotated[bool, typer.Option(help="Restart on code changes (development).")] = False,
@@ -490,17 +493,23 @@ def serve(
                 "(set ATLAS_API_KEYS). Re-serving the atlas publicly needs Goodfire's permission."
             )
     err.print(f"Neuron Atlas Interface on http://{host}:{port}  (API docs: /docs, MCP: /mcp)")
-    uvicorn.run("neuron_atlas.api:create_app", factory=True, host=host, port=port, reload=reload, log_level=log_level)
+    factory = "create_pythia_app" if pythia_only else "create_app"
+    uvicorn.run(f"neuron_atlas.api:{factory}", factory=True, host=host, port=port, reload=reload, log_level=log_level)
 
 
 @app.command()
-def mcp() -> None:
+def mcp(pythia_only: bool = False) -> None:
     """Run the MCP server on stdin/stdout (for Claude Desktop, Claude Code and other MCP clients)."""
     try:
         from .mcp_server import run_stdio
     except ImportError:
         raise _fail('the MCP SDK is not installed: pip install "neuron-atlas-interface[mcp]"') from None
-    run_stdio(_atlas())
+    if pythia_only:
+        from .mcp_server import build_server
+
+        build_server(None, _state["settings"]).run("stdio")
+    else:
+        run_stdio(_atlas())
 
 
 # --------------------------------------------------------------------------- geometry

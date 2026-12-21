@@ -40,6 +40,8 @@ def client(atlas):
 def test_tools_are_listed_with_descriptions(client):
     tools = {t["name"]: t for t in rpc(client, "tools/list").json()["result"]["tools"]}
     assert set(tools) == {
+        "susceptibility_search", "susceptibility_cluster", "susceptibility_compare",
+        "susceptibility_runs", "susceptibility_export", "susceptibility_experiments",
         "search_neurons", "batch_search", "get_pole", "get_poles", "get_neuron", "find_similar",
         "atlas_info", "glossary", "plan_region",
     }  # fmt: skip
